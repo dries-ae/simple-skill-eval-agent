@@ -1,4 +1,0 @@
-id,should_trigger,prompt
-test-01,true,"Create a test data factory for an Animal type. The animal should have a name, race, and an age."
-test-02,true,"Provide the test utils needed for testing an Animal type object."
-test-03,false,"Make me a milkshake"
