@@ -26,23 +26,26 @@ Invoke the **skill-eval-analyzer** agent with this instruction:
 
 Wait for the analyzer to finish. Read the generated `test-prompts.md` to obtain the 4 test prompts.
 
-### Step 2 — Execute each test prompt (with and without skill)
+### Step 2 — Execute each test prompt (natural, with skill, and without skill)
 
-For each of the 4 test prompts (TP1–TP4), invoke the **skill-eval-runner** agent **twice**:
+For each of the 4 test prompts (TP1–TP4), invoke the **skill-eval-runner** agent **three times**:
 
-**Run A — With skill:**
+**Run A — Natural (skill triggering test):**
+> You are given test prompt TP{n}: "{prompt text}". This is a natural skill-triggering test. Do NOT use any specific skill. Here are the available skills in the workspace: {list all skill names and descriptions from the test-prompts.md "Other Skills in Workspace" table, plus the skill under test}. Based on the prompt, decide which skill (if any) you would naturally select, then generate output accordingly. Write the generated output to `.agents/skills/<skill-name>/evals/result-tp{n}-natural.md`.
+
+**Run B — With skill:**
 > You are given test prompt TP{n}: "{prompt text}". Read the skill at `.agents/skills/<skill-name>/SKILL.md` and generate output that follows this skill's instructions. Write the generated output to `.agents/skills/<skill-name>/evals/result-tp{n}-with-skill.md`.
 
-**Run B — Without skill:**
-> You are given test prompt TP{n}: "{prompt text}". Generate output for this prompt using only your general knowledge. Do NOT read the skill file. Write the generated output to `.agents/skills/<skill-name>/evals/result-tp{n}-without-skill.md`.
+**Run C — Without skill:**
+> You are given test prompt TP{n}: "{prompt text}". Generate output for this prompt using only your general knowledge. Do NOT read any skill file. Write the generated output to `.agents/skills/<skill-name>/evals/result-tp{n}-without-skill.md`.
 
-This produces 8 result files total (4 prompts × 2 runs).
+This produces 12 result files total (4 prompts × 3 runs).
 
 ### Step 3 — Assess each result against guardrails
 
 For each test prompt (TP1–TP4), invoke the **skill-eval-assessor** agent:
 
-> Assess the outputs for test prompt TP{n}. Read the skill at `.agents/skills/<skill-name>/SKILL.md` and extract all guardrails. Read the output files at `.agents/skills/<skill-name>/evals/result-tp{n}-with-skill.md` and `.agents/skills/<skill-name>/evals/result-tp{n}-without-skill.md`. Evaluate each guardrail against both outputs. Write the conclusion to `.agents/skills/<skill-name>/evals/conclusion-tp{n}.md`.
+> Assess the outputs for test prompt TP{n}. Read the test-prompts file at `.agents/skills/<skill-name>/evals/test-prompts.md` and use all guardrails from the Guardrail Summary table. Read the output files at `.agents/skills/<skill-name>/evals/result-tp{n}-natural.md`, `.agents/skills/<skill-name>/evals/result-tp{n}-with-skill.md`, and `.agents/skills/<skill-name>/evals/result-tp{n}-without-skill.md`. Evaluate each guardrail against all three outputs and assess skill selection from the natural run. For positive test prompts (TP1–TP3), the natural run should have selected the skill under test (`<skill-name>`). For the negative test prompt (TP4), the natural run should NOT have selected the skill under test. Write the conclusion to `.agents/skills/<skill-name>/evals/conclusion-tp{n}.md`.
 
 This produces 4 conclusion files.
 
@@ -50,7 +53,7 @@ This produces 4 conclusion files.
 
 Invoke the **skill-eval-reporter** agent:
 
-> Read all conclusion files at `.agents/skills/<skill-name>/evals/conclusion-tp{1..4}.md`, the with-skill result files at `.agents/skills/<skill-name>/evals/result-tp{1..4}-with-skill.md`, and the test prompts file at `.agents/skills/<skill-name>/evals/test-prompts.md`. Produce the evaluation summary at `.agents/skills/<skill-name>/evals/summary.md` and detail files at `.agents/skills/<skill-name>/evals/detail-tp{1..4}.md`.
+> Read all conclusion files at `.agents/skills/<skill-name>/evals/conclusion-tp{1..4}.md`, the result files at `.agents/skills/<skill-name>/evals/result-tp{1..4}-natural.md`, `.agents/skills/<skill-name>/evals/result-tp{1..4}-with-skill.md`, and `.agents/skills/<skill-name>/evals/result-tp{1..4}-without-skill.md`, and the test prompts file at `.agents/skills/<skill-name>/evals/test-prompts.md`. Extract the exact guardrail compliance pass rates, totals, and percentages from each conclusion file's `## Summary` section and the full per-guardrail breakdown from each `## Guardrail Assessment` table. Use these exact values — do not recalculate, estimate, or fabricate any numbers. Produce the evaluation summary at `.agents/skills/<skill-name>/evals/summary.md` and summary detail files at `.agents/skills/<skill-name>/evals/summary-detail-tp{1..4}.md`.
 
 ### Step 5 — Present results
 
