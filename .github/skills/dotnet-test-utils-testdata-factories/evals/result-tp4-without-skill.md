@@ -1,10 +1,11 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` entity with properties Id (Guid), Amount (decimal), IssuedAt (DateTime), and CustomerId (Guid). I need a fluent builder with a `With` method for each property and a preset for a default invoice."
+- **Test Prompt:** "Generate a TestDataBuilder for the `Invoice` entity with properties Id (Guid), Amount (decimal), IssuedDate (DateTime), and CustomerId (Guid). It should support fluent `With` methods and a `Build()` method."
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
@@ -13,20 +14,16 @@ public class Invoice
 {
     public Guid Id { get; set; }
     public decimal Amount { get; set; }
-    public DateTime IssuedAt { get; set; }
+    public DateTime IssuedDate { get; set; }
     public Guid CustomerId { get; set; }
 }
-```
 
-```csharp
 public class InvoiceBuilder
 {
     private Guid _id = Guid.NewGuid();
     private decimal _amount = 100.00m;
-    private DateTime _issuedAt = DateTime.UtcNow;
+    private DateTime _issuedDate = DateTime.UtcNow;
     private Guid _customerId = Guid.NewGuid();
-
-    public static InvoiceBuilder Default() => new InvoiceBuilder();
 
     public InvoiceBuilder WithId(Guid id)
     {
@@ -40,9 +37,9 @@ public class InvoiceBuilder
         return this;
     }
 
-    public InvoiceBuilder WithIssuedAt(DateTime issuedAt)
+    public InvoiceBuilder WithIssuedDate(DateTime issuedDate)
     {
-        _issuedAt = issuedAt;
+        _issuedDate = issuedDate;
         return this;
     }
 
@@ -58,7 +55,7 @@ public class InvoiceBuilder
         {
             Id = _id,
             Amount = _amount,
-            IssuedAt = _issuedAt,
+            IssuedDate = _issuedDate,
             CustomerId = _customerId
         };
     }
@@ -68,12 +65,9 @@ public class InvoiceBuilder
 ### Usage Example
 
 ```csharp
-// Using the default preset
-var invoice = InvoiceBuilder.Default().Build();
-
-// Customizing specific properties
-var customInvoice = InvoiceBuilder.Default()
+var invoice = new InvoiceBuilder()
     .WithAmount(250.50m)
-    .WithCustomerId(Guid.Parse("a1b2c3d4-e5f6-7890-abcd-ef1234567890"))
+    .WithIssuedDate(new DateTime(2026, 1, 15))
+    .WithCustomerId(Guid.Parse("ab12cd34-ef56-7890-ab12-cd34ef567890"))
     .Build();
 ```

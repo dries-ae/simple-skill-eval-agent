@@ -1,122 +1,146 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add a FakePaymentGateway to the existing AppFactory (WebApplicationFactory) test fixture. The IPaymentGateway interface has ProcessPaymentAsync(PaymentRequest request) returning Task<PaymentResult> and RefundAsync(Guid transactionId) returning Task<bool>. Show me the Fake class and how to register it in the fixture."
+- **Test Prompt:** "I'm working on an HR management system (HrPlatform.Api) and I already have FakeEmployeeRepository and FakePayrollService set up in our test doubles. Now I need to add a fake for ILeaveRequestRepository — it follows the standard repository pattern with the usual CRUD operations. Can you generate it?"
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-testdoubles-fakes`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-testdoubles-fakes`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
-### FakePaymentGateway Class
-
-`IPaymentGateway` is a service that performs operations (processing payments, issuing refunds) without managing an entity collection locally. Following the **Service Pattern Template**, the Fake does NOT maintain an in-memory collection.
-
 ```csharp
+using System.Linq.Expressions;
 using NSubstitute;
 using NSubstitute.ClearExtensions;
+using HrPlatform.Api.Adapters.Database.LeaveRequests;
+using HrPlatform.Api.Core.LeaveRequests;
 
-namespace YourNamespace.Tests.Utils.TestDoubles.Fakes;
+namespace HrPlatform.Api.Tests.Utils.TestDoubles.Fakes;
 
-public class FakePaymentGateway
+public class FakeLeaveRequestRepository
 {
-    public IPaymentGateway Substitute { get; }
+    public ILeaveRequestRepository Substitute { get; private set; }
+    public List<LeaveRequest> LeaveRequests { get; private set; }
 
-    public FakePaymentGateway()
+    public FakeLeaveRequestRepository()
     {
-        Substitute = NSubstitute.Substitute.For<IPaymentGateway>();
+        Substitute = NSubstitute.Substitute.For<ILeaveRequestRepository>();
         Initialise();
     }
 
     public void Initialise()
     {
+        LeaveRequests = [];
+
         Substitute.ClearSubstitute();
 
-        // Async method returning Task<PaymentResult> (complex type) - use Task.FromResult()
         Substitute
-            .ProcessPaymentAsync(Arg.Any<PaymentRequest>())
-            .Returns(_ => Task.FromResult(new PaymentResult()));
+            .Create(Arg.Any<LeaveRequest>())
+            .Returns(x =>
+            {
+                var leaveRequest = x.Arg<LeaveRequest>();
+                LeaveRequests.Add(leaveRequest);
+                return leaveRequest;
+            });
 
-        // Async method returning Task<bool> - NSubstitute auto-wraps in Task
         Substitute
-            .RefundAsync(Arg.Any<Guid>())
-            .Returns(_ => true);
+            .Get(Arg.Any<Guid>())
+            .Returns(x => LeaveRequests.SingleOrDefault(lr => lr.Id == x.Arg<Guid>()));
+
+        Substitute
+            .GetAll()
+            .Returns(LeaveRequests);
+
+        Substitute
+            .Find(Arg.Any<Expression<Func<LeaveRequest, bool>>>())
+            .Returns(x => LeaveRequests.Where(x.Arg<Expression<Func<LeaveRequest, bool>>>().Compile()));
+
+        Substitute
+            .Update(Arg.Any<Guid>(), Arg.Any<Action<LeaveRequest>>())
+            .Returns(x =>
+            {
+                var update = x.Arg<Action<LeaveRequest>>();
+                var leaveRequest = LeaveRequests.SingleOrDefault(lr => lr.Id == x.Arg<Guid>());
+                update(leaveRequest);
+                return leaveRequest;
+            });
+
+        Substitute
+            .Delete(Arg.Do<LeaveRequest>(x => LeaveRequests.Remove(x)));
+    }
+
+    public LeaveRequest Given(LeaveRequest leaveRequest)
+    {
+        LeaveRequests.Add(leaveRequest);
+        return leaveRequest;
+    }
+
+    public LeaveRequest Get(Guid id)
+    {
+        return LeaveRequests.Single(lr => lr.Id == id);
     }
 }
 ```
 
-### Registration in the AppFactory
+### Integration with Test Fixture
+
+Register `FakeLeaveRequestRepository` alongside the existing fakes in the test fixture:
 
 ```csharp
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-
-public class AppFactory : WebApplicationFactory<IApiMarker>
+public class ApiFixture : WebApplicationFactory<IApiMarker>
 {
-    public FakePaymentGateway FakePaymentGateway { get; } = new();
+    public FakeEmployeeRepository FakeEmployeeRepository { get; } = new();
+    public FakePayrollService FakePayrollService { get; } = new();
+    public FakeLeaveRequestRepository FakeLeaveRequestRepository { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll(typeof(IPaymentGateway));
-            services.AddTransient<IPaymentGateway>(_ =>
-                FakePaymentGateway.Substitute);
+            services.RemoveAll(typeof(IEmployeeRepository));
+            services.AddSingleton<IEmployeeRepository>(_ =>
+                FakeEmployeeRepository.Substitute);
+
+            services.RemoveAll(typeof(IPayrollService));
+            services.AddTransient<IPayrollService>(_ =>
+                FakePayrollService.Substitute);
+
+            services.RemoveAll(typeof(ILeaveRequestRepository));
+            services.AddSingleton<ILeaveRequestRepository>(_ =>
+                FakeLeaveRequestRepository.Substitute);
         });
     }
 }
 ```
 
-### Usage in a Test Class
+### Usage in Tests
 
 ```csharp
-public class PaymentTests
+public class LeaveRequestTests
 {
-    private readonly AppFactory _fixture;
+    private readonly ApiFixture _fixture;
 
-    public PaymentTests(AppFactory fixture)
+    public LeaveRequestTests(ApiFixture fixture)
     {
         _fixture = fixture;
-        // Reset fake between tests
-        _fixture.FakePaymentGateway.Initialise();
+        _fixture.FakeEmployeeRepository.Initialise();
+        _fixture.FakePayrollService.Initialise();
+        _fixture.FakeLeaveRequestRepository.Initialise();
     }
 
     [Fact]
-    public async Task ProcessPayment_ReturnsExpectedResult()
+    public async Task Example_Test()
     {
-        // Arrange - customize behavior for this specific test
-        var expectedResult = new PaymentResult { TransactionId = Guid.NewGuid(), Success = true };
-        _fixture.FakePaymentGateway.Substitute
-            .ProcessPaymentAsync(Arg.Any<PaymentRequest>())
-            .Returns(_ => Task.FromResult(expectedResult));
+        // Arrange - setup test data
+        var leaveRequest = _fixture.FakeLeaveRequestRepository.Given(new LeaveRequest { ... });
 
         // Act - perform test action
-        var response = await _httpClient.PostAsync("/payments", ...);
+        var response = await _httpClient.GetAsync(...);
 
         // Assert - verify interactions
-        await _fixture.FakePaymentGateway.Substitute
-            .Received(1)
-            .ProcessPaymentAsync(Arg.Is<PaymentRequest>(r => r.Amount > 0));
-    }
-
-    [Fact]
-    public async Task Refund_WhenGatewayFails_ReturnsError()
-    {
-        // Arrange - override default to simulate failure
-        _fixture.FakePaymentGateway.Substitute
-            .RefundAsync(Arg.Any<Guid>())
-            .Returns(_ => false);
-
-        // Act
-        var response = await _httpClient.PostAsync("/refunds/...", ...);
-
-        // Assert
-        await _fixture.FakePaymentGateway.Substitute
-            .Received(1)
-            .RefundAsync(Arg.Any<Guid>());
+        await _fixture.FakeLeaveRequestRepository.Substitute
+            .Received(1).Get(leaveRequest.Id);
     }
 }
 ```

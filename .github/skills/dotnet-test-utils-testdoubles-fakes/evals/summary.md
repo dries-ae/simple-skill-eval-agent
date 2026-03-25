@@ -2,29 +2,40 @@
 
 **Overall verdict: SKILL EFFECTIVE**
 
-All four test prompts (three positive, one negative) achieved a 100% with-skill pass rate against their evaluated guardrails, while without-skill pass rates ranged from 0% to 12.5%. The skill is the sole driver of compliance across all structural, naming, required-element, and code-style guardrails.
+All four test prompts — three positive and one negative — produced a SKILL EFFECTIVE verdict. The skill was correctly selected for every positive prompt and correctly not selected for the negative prompt, achieving 100% skill selection accuracy. With-skill outputs consistently passed the vast majority of guardrails while without-skill outputs diverged fundamentally, producing hand-rolled fakes instead of the required NSubstitute-based pattern.
+
+### Skill Selection Summary
+
+| Test Prompt | Expected Selection | Actual Selection | Result |
+|---|---|---|---|
+| TP1 — `FakeOrderRepository (detailed CRUD)` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
+| TP2 — `FakeNotificationService (service + WAF)` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
+| TP3 — `FakeLeaveRequestRepository (vague CRUD)` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
+| TP4 — `Order builder class (negative)` | NOT `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+
+**Skill selection accuracy: 4/4 (100%)**
 
 ### Guardrail Compliance Summary
 
-| Test Prompt | Type | With Skill | Without Skill | Delta |
+| Test Prompt | Natural | With Skill | Without Skill | Skill Delta |
 |---|---|---|---|---|
-| TP1 — `Repository Fake for IOrderRepository` | Positive | **21/21 (100%)** | 2/21 (10%) | +90% |
-| TP2 — `Service Fake for IEmailNotificationService` | Positive | **18/18 (100%)** | 1/18 (6%) | +94% |
-| TP3 — `FakePaymentGateway + AppFactory integration` | Positive | **24/24 (100%)** | 3/24 (12.5%) | +87.5% |
-| TP4 — `TestDataBuilder for Order (negative case)` | Negative | **19/19 (100%)** | 0/19 (0%) | +100% |
+| TP1 — `FakeOrderRepository (detailed CRUD)` | 18/20 (90%) | **18/20 (90%)** | 6/19 (32%) | +58% |
+| TP2 — `FakeNotificationService (service + WAF)` | 15/15 (100%) | **15/15 (100%)** | 2/15 (13%) | +87% |
+| TP3 — `FakeLeaveRequestRepository (vague CRUD)` | 21/21 (100%) | **21/21 (100%)** | 4/19 (21.1%) | +78.9% |
+| TP4 — `Order builder class (negative)` | N/A | **20/21 (95.2%)** | N/A | N/A |
 
 ### Key Findings
 
-- **Skill selection:** The skill was correctly invoked for all three positive prompts covering repository fakes, service fakes, and fixture integration. For the negative case (TP4), the skill overrode the user's actual intent — the prompt asked for a TestDataBuilder but the skill redirected output to a FakeOrderRepository, demonstrating that skill selection did not prevent misapplication.
+- **Skill selection:** The skill was correctly triggered for all three positive prompts — including TP3 which was intentionally vague — and correctly rejected for the negative prompt (TP4), which was routed to `dotnet-test-utils-testdata-builders` instead. Selection accuracy is 100%.
+
+- **Natural vs with-skill alignment:** For all three positive test prompts, the natural and with-skill outputs achieved identical guardrail compliance (100% alignment). This demonstrates that when the skill is correctly selected in the natural run, the output quality matches the forced-skill baseline perfectly.
 
 - **Strongest guardrail impact areas:**
-  - NSubstitute wrapper architecture (Substitute property, `Substitute.For<T>()`, no direct interface implementation) — never followed without the skill
-  - `Initialise()` lifecycle with `ClearSubstitute()` reset — never followed without the skill
-  - Namespace convention (`Tests.Utils.TestDoubles.Fakes`) — never followed without the skill
-  - Repository vs. Service pattern distinction (in-memory collection presence) — never followed without the skill
-  - WebApplicationFactory integration (`ConfigureTestServices`, `RemoveAll`, `AddTransient`) — never followed without the skill
-  - Code style conventions (`Returns(_ => value)` lambda syntax, `Arg.Any<T>()`, `[]` empty collection syntax) — never followed without the skill
+  - **NSubstitute architecture (G3, G6, G7, G8, G9):** Without-skill outputs consistently produced hand-rolled fakes implementing the interface directly, rather than wrapping an NSubstitute proxy. The skill enforced the Substitute property, `Initialise()` method, `ClearSubstitute()`, and `.Returns()` behavior setup in every positive case.
+  - **Naming and namespace conventions (G2):** Without-skill outputs used simplified namespaces (e.g., `Tests.Fakes` or `Tests.TestDoubles`) instead of the required `Tests.Utils.TestDoubles.Fakes` path.
+  - **Repository helpers (G10, G11):** `Given()` and `Get()` helper methods were consistently absent without the skill, replaced by `Seed()` or other non-standard methods.
+  - **Verification patterns (G22, G23):** Without the NSubstitute proxy, override and verification patterns (`Received`, `DidNotReceive`, `Arg.Is`) were unavailable.
 
-- **Without-skill divergence:** In all cases, the without-skill output produced fundamentally different architectures — typically hand-rolled interface implementations with manual tracking collections and no NSubstitute usage. The only guardrails naturally followed without the skill were class naming (`Fake[PortName]`), `.Where()` for Find queries, `Task.FromResult()` for complex async returns, and exposing Fake as a public property in the fixture.
+- **Without-skill divergence:** All three without-skill positive outputs took a fundamentally different architectural approach — implementing the port interface directly as a hand-rolled fake class instead of using NSubstitute to wrap a substitute proxy. This resulted in pass rates of 32%, 13%, and 21.1% respectively, demonstrating that the skill is essential for enforcing the project's NSubstitute-based fake pattern.
 
-Detailed per-test-prompt results including the generated output and full conclusion are available in the `detail-tp{n}.md` files.
+Detailed per-test-prompt results including all generated outputs and full conclusions are available in the `summary-detail-tp{n}.md` files.

@@ -1,51 +1,53 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the Customer entity with a Random preset that generates realistic test data using Bogus. The builder should support With methods for overriding Name, Email, and CreatedAt properties."
+- **Test Prompt:** "I need a builder class for creating test Appointment objects with random but realistic data. It should use a base TestDataBuilder<T> class and provide static presets like Random and Completed, with a With() method for customization."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-validation-methods`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-validation-methods`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
-The `dotnet-test-utils-validation-methods` skill provides guidelines for creating **validation extension methods**, not TestDataBuilders. Applying this skill to the given prompt produces a `CustomerValidation` extension class that validates the `Customer` entity's `Name`, `Email`, and `CreatedAt` properties, following every instruction and guardrail defined in the skill.
+The applied skill (`dotnet-test-utils-validation-methods`) provides guidelines for creating **validation extension methods**, not test data builders. Following the skill's instructions strictly, the generated output below provides validation extension methods for the `Appointment` domain entity and its related DTOs, as this is the only pattern the skill covers.
 
-### File: `Tests.Utils/Validation/CustomerValidation.cs`
+### AppointmentValidation.cs
 
 ```csharp
 using FluentAssertions;
-using MyProject.Core.Entities;
-using MyProject.Adapters.HttpControllers.Customers;
+using MyProject.Adapters.HttpControllers.Appointments;
+using MyProject.Core.Appointments;
 
 namespace MyProject.Tests.Utils.Validation;
 
-public static class CustomerValidation
+public static class AppointmentValidation
 {
-    // Validate Customer against another Customer
-    public static bool ValidateContent(this Customer actual, Customer expected)
+    // Validate Appointment against another Appointment
+    public static bool ValidateContent(this Appointment actual, Appointment expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
     }
 
-    // Validate Customer against a CustomerCreateDto (includes generated properties)
-    public static bool ValidateContent(this Customer actual, CustomerCreateDto expected)
+    // Validate Appointment against AppointmentCreateDto (includes generated properties)
+    public static bool ValidateContent(this Appointment actual, AppointmentCreateDto expected)
     {
         actual.Should().BeEquivalentTo(expected);
         actual.Id.Should().NotBeEmpty();
-        actual.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        actual.Completed.Should().BeFalse();
         return true;
     }
 
-    // Validate Customer against a CustomerPatchDto
-    public static bool ValidateContent(this Customer actual, CustomerPatchDto expected)
+    // Validate Appointment against AppointmentPatchDto
+    public static bool ValidateContent(this Appointment actual, AppointmentPatchDto expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
     }
 
-    // Validate Customer against a CustomerPutDto
-    public static bool ValidateContent(this Customer actual, CustomerPutDto expected)
+    // Validate Appointment against AppointmentPutDto
+    public static bool ValidateContent(this Appointment actual, AppointmentPutDto expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
@@ -53,17 +55,35 @@ public static class CustomerValidation
 }
 ```
 
-### File: `Tests.Utils/Validation/CustomerCreateDtoValidation.cs`
+### AppointmentCreateDtoValidation.cs
 
 ```csharp
 using FluentAssertions;
-using MyProject.Adapters.HttpControllers.Customers;
+using MyProject.Adapters.HttpControllers.Appointments;
 
 namespace MyProject.Tests.Utils.Validation;
 
-public static class CustomerCreateDtoValidation
+public static class AppointmentCreateDtoValidation
 {
-    public static bool ValidateContent(this CustomerCreateDto actual, CustomerCreateDto expected)
+    public static bool ValidateContent(this AppointmentCreateDto actual, AppointmentCreateDto expected)
+    {
+        actual.Should().BeEquivalentTo(expected);
+        return true;
+    }
+}
+```
+
+### AppointmentPutDtoValidation.cs
+
+```csharp
+using FluentAssertions;
+using MyProject.Adapters.HttpControllers.Appointments;
+
+namespace MyProject.Tests.Utils.Validation;
+
+public static class AppointmentPutDtoValidation
+{
+    public static bool ValidateContent(this AppointmentPutDto actual, AppointmentPutDto expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
@@ -75,17 +95,33 @@ public static class CustomerCreateDtoValidation
 
 ```csharp
 // Validate entity against entity
-var actualCustomer = await repository.GetByIdAsync(id);
-actualCustomer.ValidateContent(expectedCustomer);
+var actualAppointment = await repository.GetByIdAsync(id);
+actualAppointment.ValidateContent(expectedAppointment);
 
 // Validate entity created from CreateDto
-var createdCustomer = await service.CreateAsync(createDto);
-createdCustomer.ValidateContent(createDto);
+var created = await service.CreateAsync(createDto);
+created.ValidateContent(createDto);
 
 // Validate entity against PatchDto
-var updatedCustomer = await service.UpdateAsync(id, patchDto);
-updatedCustomer.ValidateContent(patchDto);
+var updated = await service.UpdateAsync(id, patchDto);
+updated.ValidateContent(patchDto);
 
-// With Assert.True chaining
-Assert.True(actualCustomer.ValidateContent(expectedCustomer));
+// Validate entity against PutDto
+var replaced = await service.ReplaceAsync(id, putDto);
+replaced.ValidateContent(putDto);
+
+// Validate DTO mapping
+var mappedDto = mapper.Map<AppointmentCreateDto>(sourceDto);
+mappedDto.ValidateContent(expectedDto);
+```
+
+### File Organization
+
+```
+Tests.Utils/
+  Validation/
+    AppointmentValidation.cs
+    AppointmentCreateDtoValidation.cs
+    AppointmentPutDtoValidation.cs
+    ...
 ```

@@ -1,90 +1,69 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataFactory for the `Order` entity which has properties Id (Guid), CustomerId (Guid), OrderDate (DateTime), TotalAmount (decimal), Status (OrderStatus enum), and Description (string). The CustomerId references the Customer entity."
+- **Test Prompt:** "Create a TestDataFactory for our `Patient` entity in the healthcare module. The Patient has these properties: `Guid Id`, `string FirstName`, `string LastName`, `string Email`, `DateTime DateOfBirth`, `string PhoneNumber`, `Guid DoctorId` (references the Doctor entity), and `bool IsActive`. We already have a `DoctorFactory` in place. I also need an `Inactive` preset for testing disabled patient scenarios."
 - **Mode:** Without Skill
-- **Skill:** N/A
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
 using Bogus;
 
-namespace MyProject.Tests.TestUtils;
+namespace Healthcare.Tests.TestData;
 
-public enum OrderStatus
+public static class PatientFactory
 {
-    Pending,
-    Confirmed,
-    Shipped,
-    Delivered,
-    Cancelled
-}
+    private static readonly Faker<Patient> _faker = new Faker<Patient>()
+        .RuleFor(p => p.Id, f => f.Random.Guid())
+        .RuleFor(p => p.FirstName, f => f.Name.FirstName())
+        .RuleFor(p => p.LastName, f => f.Name.LastName())
+        .RuleFor(p => p.Email, f => f.Internet.Email())
+        .RuleFor(p => p.DateOfBirth, f => f.Date.Past(80, DateTime.Now.AddYears(-18)))
+        .RuleFor(p => p.PhoneNumber, f => f.Phone.PhoneNumber())
+        .RuleFor(p => p.DoctorId, f => f.Random.Guid())
+        .RuleFor(p => p.IsActive, f => true);
 
-public class Order
-{
-    public Guid Id { get; set; }
-    public Guid CustomerId { get; set; }
-    public DateTime OrderDate { get; set; }
-    public decimal TotalAmount { get; set; }
-    public OrderStatus Status { get; set; }
-    public string Description { get; set; } = string.Empty;
-}
-
-public static class OrderTestDataFactory
-{
-    private static readonly Faker<Order> _faker = new Faker<Order>()
-        .RuleFor(o => o.Id, f => f.Random.Guid())
-        .RuleFor(o => o.CustomerId, f => f.Random.Guid())
-        .RuleFor(o => o.OrderDate, f => f.Date.Past(1))
-        .RuleFor(o => o.TotalAmount, f => f.Finance.Amount(10, 5000))
-        .RuleFor(o => o.Status, f => f.PickRandom<OrderStatus>())
-        .RuleFor(o => o.Description, f => f.Commerce.ProductDescription());
-
-    public static Order Create()
+    public static Patient Create(Action<Patient>? customize = null)
     {
-        return _faker.Generate();
+        var patient = _faker.Generate();
+        customize?.Invoke(patient);
+        return patient;
     }
 
-    public static Order Create(Action<Order> configure)
+    public static List<Patient> CreateMany(int count, Action<Patient>? customize = null)
     {
-        var order = _faker.Generate();
-        configure(order);
-        return order;
+        var patients = _faker.Generate(count);
+        if (customize != null)
+        {
+            foreach (var patient in patients)
+            {
+                customize(patient);
+            }
+        }
+        return patients;
     }
 
-    public static List<Order> CreateMany(int count = 3)
+    public static Patient CreateInactive(Action<Patient>? customize = null)
     {
-        return _faker.Generate(count);
-    }
-
-    public static Order CreateWithCustomer(Guid customerId)
-    {
-        return _faker.Clone()
-            .RuleFor(o => o.CustomerId, _ => customerId)
+        var patient = _faker
+            .Clone()
+            .RuleFor(p => p.IsActive, f => false)
             .Generate();
+        customize?.Invoke(patient);
+        return patient;
     }
 
-    public static Order CreatePending()
+    public static Patient CreateWithDoctor(Guid doctorId, Action<Patient>? customize = null)
     {
-        return _faker.Clone()
-            .RuleFor(o => o.Status, _ => OrderStatus.Pending)
+        var patient = _faker
+            .Clone()
+            .RuleFor(p => p.DoctorId, f => doctorId)
             .Generate();
-    }
-
-    public static Order CreateConfirmed()
-    {
-        return _faker.Clone()
-            .RuleFor(o => o.Status, _ => OrderStatus.Confirmed)
-            .Generate();
-    }
-
-    public static Order CreateCancelled()
-    {
-        return _faker.Clone()
-            .RuleFor(o => o.Status, _ => OrderStatus.Cancelled)
-            .Generate();
+        customize?.Invoke(patient);
+        return patient;
     }
 }
 ```

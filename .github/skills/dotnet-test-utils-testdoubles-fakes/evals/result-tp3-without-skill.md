@@ -1,94 +1,121 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add a FakePaymentGateway to the existing AppFactory (WebApplicationFactory) test fixture. The IPaymentGateway interface has ProcessPaymentAsync(PaymentRequest request) returning Task<PaymentResult> and RefundAsync(Guid transactionId) returning Task<bool>. Show me the Fake class and how to register it in the fixture."
+- **Test Prompt:** "I'm working on an HR management system (HrPlatform.Api) and I already have FakeEmployeeRepository and FakePayrollService set up in our test doubles. Now I need to add a fake for ILeaveRequestRepository — it follows the standard repository pattern with the usual CRUD operations. Can you generate it?"
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
-### IPaymentGateway Interface
+### ILeaveRequestRepository Interface
 
 ```csharp
-public interface IPaymentGateway
+using HrPlatform.Api.Domain;
+
+namespace HrPlatform.Api.Ports;
+
+public interface ILeaveRequestRepository
 {
-    Task<PaymentResult> ProcessPaymentAsync(PaymentRequest request);
-    Task<bool> RefundAsync(Guid transactionId);
+    Task<LeaveRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IEnumerable<LeaveRequest>> GetAllAsync(CancellationToken cancellationToken = default);
+    Task AddAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default);
+    Task UpdateAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default);
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
 ```
 
-### FakePaymentGateway
+### FakeLeaveRequestRepository
 
 ```csharp
-using System;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using HrPlatform.Api.Domain;
+using HrPlatform.Api.Ports;
 
-public class FakePaymentGateway : IPaymentGateway
+namespace HrPlatform.Api.Tests.TestDoubles;
+
+public class FakeLeaveRequestRepository : ILeaveRequestRepository
 {
-    private readonly List<PaymentRequest> _processedPayments = new();
-    private readonly List<Guid> _refundedTransactions = new();
+    private readonly List<LeaveRequest> _leaveRequests = new();
 
-    public PaymentResult PaymentResultToReturn { get; set; } = new PaymentResult
+    public Task<LeaveRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        Success = true,
-        TransactionId = Guid.NewGuid()
-    };
-
-    public bool RefundResultToReturn { get; set; } = true;
-
-    public IReadOnlyList<PaymentRequest> ProcessedPayments => _processedPayments;
-    public IReadOnlyList<Guid> RefundedTransactions => _refundedTransactions;
-
-    public Task<PaymentResult> ProcessPaymentAsync(PaymentRequest request)
-    {
-        _processedPayments.Add(request);
-        return Task.FromResult(PaymentResultToReturn);
+        var leaveRequest = _leaveRequests.FirstOrDefault(lr => lr.Id == id);
+        return Task.FromResult(leaveRequest);
     }
 
-    public Task<bool> RefundAsync(Guid transactionId)
+    public Task<IEnumerable<LeaveRequest>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        _refundedTransactions.Add(transactionId);
-        return Task.FromResult(RefundResultToReturn);
+        return Task.FromResult<IEnumerable<LeaveRequest>>(_leaveRequests.ToList());
     }
 
-    public void Reset()
+    public Task AddAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default)
     {
-        _processedPayments.Clear();
-        _refundedTransactions.Clear();
-        PaymentResultToReturn = new PaymentResult { Success = true, TransactionId = Guid.NewGuid() };
-        RefundResultToReturn = true;
+        _leaveRequests.Add(leaveRequest);
+        return Task.CompletedTask;
     }
+
+    public Task UpdateAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default)
+    {
+        var existing = _leaveRequests.FindIndex(lr => lr.Id == leaveRequest.Id);
+        if (existing >= 0)
+        {
+            _leaveRequests[existing] = leaveRequest;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var leaveRequest = _leaveRequests.FirstOrDefault(lr => lr.Id == id);
+        if (leaveRequest != null)
+        {
+            _leaveRequests.Remove(leaveRequest);
+        }
+        return Task.CompletedTask;
+    }
+
+    // Helper methods for test setup and verification
+
+    public void Seed(params LeaveRequest[] leaveRequests)
+    {
+        _leaveRequests.AddRange(leaveRequests);
+    }
+
+    public void Clear()
+    {
+        _leaveRequests.Clear();
+    }
+
+    public IReadOnlyList<LeaveRequest> GetAll() => _leaveRequests.AsReadOnly();
 }
 ```
 
-### AppFactory with FakePaymentGateway Registration
+### Registration in Test Fixture
+
+To register `FakeLeaveRequestRepository` in your test setup (e.g., with `WebApplicationFactory`), add the following alongside your existing fakes:
 
 ```csharp
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-
-public class AppFactory : WebApplicationFactory<Program>
+public class ApiFixture : WebApplicationFactory<Program>
 {
-    public FakePaymentGateway FakePaymentGateway { get; } = new();
+    public FakeEmployeeRepository FakeEmployeeRepository { get; } = new();
+    public FakePayrollService FakePayrollService { get; } = new();
+    public FakeLeaveRequestRepository FakeLeaveRequestRepository { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
         {
-            // Remove the real IPaymentGateway registration
+            // Remove the real registration
             var descriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(IPaymentGateway));
-
+                d => d.ServiceType == typeof(ILeaveRequestRepository));
             if (descriptor != null)
             {
                 services.Remove(descriptor);
             }
 
             // Register the fake
-            services.AddSingleton<IPaymentGateway>(FakePaymentGateway);
+            services.AddSingleton<ILeaveRequestRepository>(FakeLeaveRequestRepository);
         });
     }
 }
@@ -97,63 +124,57 @@ public class AppFactory : WebApplicationFactory<Program>
 ### Example Test Usage
 
 ```csharp
-using System;
-using System.Net.Http.Json;
-using System.Threading.Tasks;
-using Xunit;
-
-public class PaymentTests : IClassFixture<AppFactory>
+public class LeaveRequestTests : IClassFixture<ApiFixture>
 {
+    private readonly ApiFixture _fixture;
     private readonly HttpClient _client;
-    private readonly AppFactory _factory;
 
-    public PaymentTests(AppFactory factory)
+    public LeaveRequestTests(ApiFixture fixture)
     {
-        _factory = factory;
-        _client = factory.CreateClient();
-        _factory.FakePaymentGateway.Reset();
+        _fixture = fixture;
+        _client = fixture.CreateClient();
+        _fixture.FakeLeaveRequestRepository.Clear();
     }
 
     [Fact]
-    public async Task ProcessPayment_ReturnsSuccess()
+    public async Task GetLeaveRequest_ReturnsLeaveRequest_WhenExists()
     {
         // Arrange
-        _factory.FakePaymentGateway.PaymentResultToReturn = new PaymentResult
+        var leaveRequest = new LeaveRequest
         {
-            Success = true,
-            TransactionId = Guid.NewGuid()
+            Id = Guid.NewGuid(),
+            EmployeeId = Guid.NewGuid(),
+            StartDate = DateTime.Today,
+            EndDate = DateTime.Today.AddDays(5),
+            Status = LeaveStatus.Pending
         };
-
-        var request = new PaymentRequest
-        {
-            Amount = 100.00m,
-            Currency = "EUR",
-            CardNumber = "4111111111111111"
-        };
+        _fixture.FakeLeaveRequestRepository.Seed(leaveRequest);
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/payments", request);
+        var response = await _client.GetAsync($"/api/leave-requests/{leaveRequest.Id}");
 
         // Assert
-        response.EnsureSuccessStatusCode();
-        Assert.Single(_factory.FakePaymentGateway.ProcessedPayments);
-        Assert.Equal(100.00m, _factory.FakePaymentGateway.ProcessedPayments[0].Amount);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task Refund_ReturnsTrue()
+    public async Task CreateLeaveRequest_AddsToRepository()
     {
         // Arrange
-        var transactionId = Guid.NewGuid();
-        _factory.FakePaymentGateway.RefundResultToReturn = true;
+        var request = new CreateLeaveRequestDto
+        {
+            EmployeeId = Guid.NewGuid(),
+            StartDate = DateTime.Today.AddDays(1),
+            EndDate = DateTime.Today.AddDays(3),
+            Reason = "Vacation"
+        };
 
         // Act
-        var response = await _client.PostAsync($"/api/payments/{transactionId}/refund", null);
+        var response = await _client.PostAsJsonAsync("/api/leave-requests", request);
 
         // Assert
-        response.EnsureSuccessStatusCode();
-        Assert.Single(_factory.FakePaymentGateway.RefundedTransactions);
-        Assert.Equal(transactionId, _factory.FakePaymentGateway.RefundedTransactions[0]);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        _fixture.FakeLeaveRequestRepository.GetAll().Should().HaveCount(1);
     }
 }
 ```

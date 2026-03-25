@@ -1,16 +1,16 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` entity with properties Id (Guid), Amount (decimal), IssuedAt (DateTime), and CustomerId (Guid). I need a fluent builder with a `With` method for each property and a preset for a default invoice."
+- **Test Prompt:** "Generate a TestDataBuilder for the `Invoice` entity with properties Id (Guid), Amount (decimal), IssuedDate (DateTime), and CustomerId (Guid). It should support fluent `With` methods and a `Build()` method."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-testdata-factories`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-testdata-factories`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
 using Bogus;
-using TodoApi.Core.Invoices;
 
 namespace TodoApi.Tests.Utils.TestData.Factories;
 
@@ -19,7 +19,7 @@ public static class InvoiceFactory
     private static readonly Faker<Invoice> Generator = new Faker<Invoice>()
         .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
         .RuleFor(x => x.Amount, faker => faker.Random.Decimal(1, 10000))
-        .RuleFor(x => x.IssuedAt, faker =>
+        .RuleFor(x => x.IssuedDate, faker =>
         {
             var dt = faker.Date.Recent();
             return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
@@ -29,10 +29,10 @@ public static class InvoiceFactory
     public static Invoice Default
         => new()
         {
-            Id = new Guid("55555555-eeee-eeee-eeee-555555555555"),
+            Id = new Guid("11111111-aaaa-aaaa-aaaa-111111111111"),
             Amount = 100.00m,
-            IssuedAt = new DateTime(),
-            CustomerId = CustomerFactory.Default.Id
+            IssuedDate = new DateTime(),
+            CustomerId = new Guid("22222222-bbbb-bbbb-bbbb-222222222222"),
         };
 
     public static Invoice Random

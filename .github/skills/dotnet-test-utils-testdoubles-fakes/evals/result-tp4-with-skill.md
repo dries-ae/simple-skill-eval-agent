@@ -1,65 +1,22 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the Order entity in my .NET test project. The Order has properties Id (Guid), CustomerName (string), TotalAmount (decimal), Status (OrderStatus enum), and CreatedAt (DateTime). I need a builder with preset methods like ValidOrder and CancelledOrder."
+- **Test Prompt:** "I need a builder class for constructing Order test data objects in my .NET test project. It should use the builder pattern with fluent methods like WithCustomerName, WithTotalAmount, and WithStatus so I can easily create Order instances in my tests with sensible defaults."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-testdoubles-fakes`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-testdoubles-fakes`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
-
-The skill `dotnet-test-utils-testdoubles-fakes` provides guidelines for generating **Fakes (test doubles)** that wrap NSubstitute mocks for outgoing ports (interfaces) in a ports and adapters architecture. It does not cover TestDataBuilder patterns, preset methods, or builder classes. Applying this skill to the prompt produces a `FakeOrderRepository` following the repository pattern template with in-memory collection, `Given`/`Get` helpers, and NSubstitute-based default behaviors.
-
-### Order Entity (assumed domain model)
-
-```csharp
-namespace MyApp.Core.Orders;
-
-public enum OrderStatus
-{
-    Pending,
-    Confirmed,
-    Shipped,
-    Cancelled
-}
-
-public class Order
-{
-    public Guid Id { get; set; }
-    public string CustomerName { get; set; }
-    public decimal TotalAmount { get; set; }
-    public OrderStatus Status { get; set; }
-    public DateTime CreatedAt { get; set; }
-}
-```
-
-### IOrderRepository (assumed outgoing port)
-
-```csharp
-using System.Linq.Expressions;
-
-namespace MyApp.Core.Orders;
-
-public interface IOrderRepository
-{
-    Task<Order> Create(Order order);
-    Task<Order?> Get(Guid id);
-    Task<IEnumerable<Order>> GetAll();
-    Task<IEnumerable<Order>> Find(Expression<Func<Order, bool>> predicate);
-    Task<Order> Update(Guid id, Action<Order> updateAction);
-    Task Delete(Order order);
-}
-```
-
-### FakeOrderRepository
 
 ```csharp
 using System.Linq.Expressions;
 using NSubstitute;
 using NSubstitute.ClearExtensions;
-using MyApp.Core.Orders;
+using YourNamespace.Adapters.Database.Orders;
+using YourNamespace.Core.Orders;
 
-namespace MyApp.Tests.Utils.TestDoubles.Fakes;
+namespace YourNamespace.Tests.Utils.TestDoubles.Fakes;
 
 public class FakeOrderRepository
 {
@@ -129,15 +86,7 @@ public class FakeOrderRepository
 ### Integration with Test Fixture
 
 ```csharp
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using MyApp.Core.Orders;
-
-namespace MyApp.Tests.Utils;
-
-public class ApiFixture : WebApplicationFactory<IApiMarker>
+public class AppFactory : WebApplicationFactory<IApiMarker>
 {
     public FakeOrderRepository FakeOrderRepository { get; } = new();
 
@@ -153,17 +102,10 @@ public class ApiFixture : WebApplicationFactory<IApiMarker>
 }
 ```
 
-### Example Test Usage
+### Usage in Tests
 
 ```csharp
-using MyApp.Core.Orders;
-using MyApp.Tests.Utils;
-using MyApp.Tests.Utils.TestDoubles.Fakes;
-using NSubstitute;
-
-namespace MyApp.Tests.Orders;
-
-public class OrderTests : IClassFixture<ApiFixture>
+public class OrderTests
 {
     private readonly ApiFixture _fixture;
 
@@ -176,36 +118,38 @@ public class OrderTests : IClassFixture<ApiFixture>
     [Fact]
     public async Task Should_Create_Order()
     {
-        // Arrange
+        // Arrange - setup test data via Given helper
         var order = _fixture.FakeOrderRepository.Given(new Order
         {
             Id = Guid.NewGuid(),
             CustomerName = "John Doe",
             TotalAmount = 99.99m,
-            Status = OrderStatus.Pending,
-            CreatedAt = DateTime.UtcNow
+            Status = "Pending"
         });
 
-        // Act
-        var result = _fixture.FakeOrderRepository.Get(order.Id);
+        // Act - perform test action
+        var response = await _httpClient.GetAsync($"/orders/{order.Id}");
 
-        // Assert
-        Assert.Equal(order.Id, result.Id);
-        Assert.Equal("John Doe", result.CustomerName);
+        // Assert - verify via in-memory collection
+        var storedOrder = _fixture.FakeOrderRepository.Get(order.Id);
+        Assert.Equal("John Doe", storedOrder.CustomerName);
+        Assert.Equal(99.99m, storedOrder.TotalAmount);
+        Assert.Equal("Pending", storedOrder.Status);
     }
 
     [Fact]
     public async Task Should_Handle_Order_Not_Found()
     {
-        // Arrange - customize behavior for this test
+        // Arrange - customize behavior for this specific test
         _fixture.FakeOrderRepository.Substitute
             .Get(Arg.Any<Guid>())
-            .Returns(_ => Task.FromResult<Order?>(null));
+            .Returns(_ => Task.FromResult<Order>(null));
 
-        // Act & Assert
-        // ... test logic for not found scenario
+        // Act
+        var response = await _httpClient.GetAsync($"/orders/{Guid.NewGuid()}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
 ```
-
-> **Note:** The `dotnet-test-utils-testdoubles-fakes` skill generates Fake test doubles (NSubstitute-based wrappers for outgoing ports), not TestDataBuilder classes. The skill does not define patterns for builder preset methods like `ValidOrder` or `CancelledOrder`. The generated output follows the skill's repository pattern template with in-memory collection, `Given`/`Get` helpers, and NSubstitute default behaviors.

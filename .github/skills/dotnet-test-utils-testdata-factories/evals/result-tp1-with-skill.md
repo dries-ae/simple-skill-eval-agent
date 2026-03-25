@@ -1,45 +1,63 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataFactory for the `Order` entity which has properties Id (Guid), CustomerId (Guid), OrderDate (DateTime), TotalAmount (decimal), Status (OrderStatus enum), and Description (string). The CustomerId references the Customer entity."
+- **Test Prompt:** "Create a TestDataFactory for our `Patient` entity in the healthcare module. The Patient has these properties: `Guid Id`, `string FirstName`, `string LastName`, `string Email`, `DateTime DateOfBirth`, `string PhoneNumber`, `Guid DoctorId` (references the Doctor entity), and `bool IsActive`. We already have a `DoctorFactory` in place. I also need an `Inactive` preset for testing disabled patient scenarios."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-testdata-factories`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-testdata-factories`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
 using Bogus;
-using TodoApi.Core.Orders;
+using TodoApi.Core.Healthcare;
 
 namespace TodoApi.Tests.Utils.TestData.Factories;
 
-public static class OrderFactory
+public static class PatientFactory
 {
-    private static readonly Faker<Order> Generator = new Faker<Order>()
+    private static readonly Faker<Patient> Generator = new Faker<Patient>()
         .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
-        .RuleFor(x => x.CustomerId, faker => faker.Database.Random.Uuid())
-        .RuleFor(x => x.OrderDate, faker =>
+        .RuleFor(x => x.FirstName, faker => faker.Person.FirstName)
+        .RuleFor(x => x.LastName, faker => faker.Person.LastName)
+        .RuleFor(x => x.Email, faker => faker.Person.Email)
+        .RuleFor(x => x.DateOfBirth, faker =>
         {
-            var dt = faker.Date.Recent();
+            var dt = faker.Date.Past();
             return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
         })
-        .RuleFor(x => x.TotalAmount, faker => faker.Random.Decimal(1, 1000))
-        .RuleFor(x => x.Status, faker => faker.PickRandom<OrderStatus>())
-        .RuleFor(x => x.Description, faker => faker.Rant.Review());
+        .RuleFor(x => x.PhoneNumber, faker => faker.Phone.PhoneNumber())
+        .RuleFor(x => x.DoctorId, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.IsActive, faker => faker.Random.Bool());
 
-    public static Order Default
+    public static Patient Default
         => new()
         {
             Id = new Guid("11111111-aaaa-aaaa-aaaa-111111111111"),
-            CustomerId = CustomerFactory.Default.Id,
-            OrderDate = new DateTime(),
-            TotalAmount = 99.99m,
-            Status = OrderStatus.Pending,
-            Description = "Default Description",
+            FirstName = "Default Patient FirstName",
+            LastName = "Default Patient LastName",
+            Email = "test@patient.com",
+            DateOfBirth = new DateTime(),
+            PhoneNumber = "000-000-0000",
+            DoctorId = DoctorFactory.Default.Id,
+            IsActive = true,
         };
 
-    public static Order Random
+    public static Patient Inactive
+        => new()
+        {
+            Id = new Guid("22222222-bbbb-bbbb-bbbb-222222222222"),
+            FirstName = "Default Inactive Patient FirstName",
+            LastName = "Default Inactive Patient LastName",
+            Email = "test@inactive-patient.com",
+            DateOfBirth = new DateTime(),
+            PhoneNumber = "000-000-0001",
+            DoctorId = DoctorFactory.Default.Id,
+            IsActive = false,
+        };
+
+    public static Patient Random
         => Generator.Generate();
 }
 ```

@@ -1,40 +1,43 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataFactory for the `Customer` domain entity using Bogus to generate random realistic data for Name, Email, and PhoneNumber properties."
+- **Test Prompt:** "Generate a TestDataFactory for the Product entity using the Bogus library. It should produce realistic fake data with properties like Name, Price, SKU, and Category. Include Default and Random static properties."
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** 2026-03-24
 
 ## Generated Output
 
 ```csharp
 using Bogus;
 
-namespace MyProject.Tests.TestUtils;
+namespace MyProject.Tests.TestUtils.TestDataFactories;
 
-public static class CustomerTestDataFactory
+public static class ProductTestDataFactory
 {
-    private static readonly Faker _faker = new();
+    private static readonly Faker<Product> _faker = new Faker<Product>()
+        .RuleFor(p => p.Name, f => f.Commerce.ProductName())
+        .RuleFor(p => p.Price, f => decimal.Parse(f.Commerce.Price(1.00m, 9999.99m)))
+        .RuleFor(p => p.SKU, f => f.Random.AlphaNumeric(10).ToUpper())
+        .RuleFor(p => p.Category, f => f.Commerce.Categories(1)[0]);
 
-    public static Customer Create(
-        string? name = null,
-        string? email = null,
-        string? phoneNumber = null)
-    {
-        return new Customer
-        {
-            Name = name ?? _faker.Person.FullName,
-            Email = email ?? _faker.Internet.Email(),
-            PhoneNumber = phoneNumber ?? _faker.Phone.PhoneNumber()
-        };
-    }
+    /// <summary>
+    /// Returns a Product with deterministic default values (seeded).
+    /// Useful when tests need predictable, repeatable data.
+    /// </summary>
+    public static Product Default => new Faker<Product>()
+        .UseSeed(12345)
+        .RuleFor(p => p.Name, f => f.Commerce.ProductName())
+        .RuleFor(p => p.Price, f => decimal.Parse(f.Commerce.Price(1.00m, 9999.99m)))
+        .RuleFor(p => p.SKU, f => f.Random.AlphaNumeric(10).ToUpper())
+        .RuleFor(p => p.Category, f => f.Commerce.Categories(1)[0])
+        .Generate();
 
-    public static List<Customer> CreateMany(int count = 3)
-    {
-        return Enumerable.Range(0, count)
-            .Select(_ => Create())
-            .ToList();
-    }
+    /// <summary>
+    /// Returns a Product with random realistic values.
+    /// Each access produces a different instance.
+    /// </summary>
+    public static Product Random => _faker.Generate();
 }
 ```

@@ -1,218 +1,207 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Generate the unit integration test class for GET /api/products/{id}. The endpoint requires authentication and uses FakeProductRepository. Make sure to test not found, forbidden for different users, and internal server error scenarios."
+- **Test Prompt:** "How would I write unit integration tests for retrieving a single Appointment by ID and for listing all Appointments in our scheduling module? The GET endpoints are at /api/appointments/{id} and /api/appointments/. Both require the user to be authenticated but the GetAll endpoint is admin-only. We already have AppointmentBuilder, FakeAppointmentRepository, and the validation extensions in place."
 - **Mode:** Without Skill
-- **Skill:** N/A
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
 using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Threading.Tasks;
+using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace MyApp.Tests.Integration.Products;
+namespace Scheduling.Tests.Integration.Appointments;
 
-public class GetProductByIdTests : IClassFixture<WebApplicationFactory<Program>>
+public class GetAppointmentByIdTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
-    private readonly FakeProductRepository _fakeProductRepository;
 
-    public GetProductByIdTests(WebApplicationFactory<Program> factory)
+    public GetAppointmentByIdTests(WebApplicationFactory<Program> factory)
     {
-        _fakeProductRepository = new FakeProductRepository();
-
         _factory = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
-                services.AddSingleton<IProductRepository>(_fakeProductRepository);
+                // Replace the real appointment repository with the fake
+                services.AddSingleton<IAppointmentRepository, FakeAppointmentRepository>();
             });
         });
-
         _client = _factory.CreateClient();
     }
 
-    private void SetAuthToken(string role = "Admin", string userId = "user-1")
-    {
-        var token = TestTokenGenerator.GenerateToken(userId, role);
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-    }
-
     [Fact]
-    public async Task GetProductById_ReturnsProduct_WhenProductExists()
+    public async Task GetById_WhenNotAuthenticated_ReturnsUnauthorized()
     {
         // Arrange
-        var productId = Guid.NewGuid();
-        var product = new Product
-        {
-            Id = productId,
-            Name = "Test Product",
-            Price = 19.99m,
-            Description = "A test product"
-        };
-        _fakeProductRepository.AddProduct(product);
-        SetAuthToken();
+        var appointmentId = Guid.NewGuid();
 
         // Act
-        var response = await _client.GetAsync($"/api/products/{productId}");
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var result = await response.Content.ReadFromJsonAsync<ProductResponse>();
-        result.Should().NotBeNull();
-        result!.Id.Should().Be(productId);
-        result.Name.Should().Be("Test Product");
-        result.Price.Should().Be(19.99m);
-    }
-
-    [Fact]
-    public async Task GetProductById_ReturnsNotFound_WhenProductDoesNotExist()
-    {
-        // Arrange
-        var nonExistentId = Guid.NewGuid();
-        SetAuthToken();
-
-        // Act
-        var response = await _client.GetAsync($"/api/products/{nonExistentId}");
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public async Task GetProductById_ReturnsUnauthorized_WhenNoTokenProvided()
-    {
-        // Arrange
-        var productId = Guid.NewGuid();
-        _client.DefaultRequestHeaders.Authorization = null;
-
-        // Act
-        var response = await _client.GetAsync($"/api/products/{productId}");
+        var response = await _client.GetAsync($"/api/appointments/{appointmentId}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task GetProductById_ReturnsForbidden_WhenUserHasNoAccess()
+    public async Task GetById_WhenAuthenticated_AndAppointmentExists_ReturnsOkWithAppointment()
     {
         // Arrange
-        var productId = Guid.NewGuid();
-        var product = new Product
-        {
-            Id = productId,
-            Name = "Restricted Product",
-            Price = 99.99m,
-            Description = "A restricted product"
-        };
-        _fakeProductRepository.AddProduct(product);
-        SetAuthToken(role: "Guest", userId: "user-no-access");
+        var appointment = new AppointmentBuilder()
+            .WithId(Guid.NewGuid())
+            .WithTitle("Checkup")
+            .WithStartTime(DateTime.UtcNow.AddDays(1))
+            .Build();
+
+        var fakeRepo = _factory.Services.GetRequiredService<IAppointmentRepository>() as FakeAppointmentRepository;
+        fakeRepo!.Add(appointment);
+
+        var client = CreateAuthenticatedClient();
 
         // Act
-        var response = await _client.GetAsync($"/api/products/{productId}");
+        var response = await client.GetAsync($"/api/appointments/{appointment.Id}");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var result = await response.Content.ReadFromJsonAsync<AppointmentDto>();
+        result.Should().NotBeNull();
+        result!.Id.Should().Be(appointment.Id);
+        result.Title.Should().Be("Checkup");
     }
 
-    [Theory]
-    [InlineData("Viewer", "viewer-user-1")]
-    [InlineData("ExternalPartner", "partner-user-1")]
-    public async Task GetProductById_ReturnsForbidden_ForUnauthorizedRoles(string role, string userId)
+    [Fact]
+    public async Task GetById_WhenAuthenticated_AndAppointmentDoesNotExist_ReturnsNotFound()
     {
         // Arrange
-        var productId = Guid.NewGuid();
-        var product = new Product
-        {
-            Id = productId,
-            Name = "Some Product",
-            Price = 10.00m,
-            Description = "Some description"
-        };
-        _fakeProductRepository.AddProduct(product);
-        SetAuthToken(role: role, userId: userId);
+        var nonExistentId = Guid.NewGuid();
+        var client = CreateAuthenticatedClient();
 
         // Act
-        var response = await _client.GetAsync($"/api/products/{productId}");
+        var response = await client.GetAsync($"/api/appointments/{nonExistentId}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    private HttpClient CreateAuthenticatedClient()
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestAuthTokens.ValidUserToken);
+        return client;
+    }
+}
+
+public class GetAllAppointmentsTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly WebApplicationFactory<Program> _factory;
+    private readonly HttpClient _client;
+
+    public GetAllAppointmentsTests(WebApplicationFactory<Program> factory)
+    {
+        _factory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<IAppointmentRepository, FakeAppointmentRepository>();
+            });
+        });
+        _client = _factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task GetAll_WhenNotAuthenticated_ReturnsUnauthorized()
+    {
+        // Act
+        var response = await _client.GetAsync("/api/appointments");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task GetAll_WhenAuthenticatedAsRegularUser_ReturnsForbidden()
+    {
+        // Arrange
+        var client = CreateAuthenticatedClient(TestAuthTokens.ValidUserToken);
+
+        // Act
+        var response = await client.GetAsync("/api/appointments");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task GetProductById_ReturnsInternalServerError_WhenRepositoryThrows()
+    public async Task GetAll_WhenAuthenticatedAsAdmin_ReturnsOkWithAllAppointments()
     {
         // Arrange
-        var productId = Guid.NewGuid();
-        _fakeProductRepository.SetupException(new Exception("Database connection failed"));
-        SetAuthToken();
+        var appointment1 = new AppointmentBuilder()
+            .WithId(Guid.NewGuid())
+            .WithTitle("Appointment 1")
+            .Build();
+
+        var appointment2 = new AppointmentBuilder()
+            .WithId(Guid.NewGuid())
+            .WithTitle("Appointment 2")
+            .Build();
+
+        var fakeRepo = _factory.Services.GetRequiredService<IAppointmentRepository>() as FakeAppointmentRepository;
+        fakeRepo!.Add(appointment1);
+        fakeRepo.Add(appointment2);
+
+        var client = CreateAuthenticatedClient(TestAuthTokens.ValidAdminToken);
 
         // Act
-        var response = await _client.GetAsync($"/api/products/{productId}");
+        var response = await client.GetAsync("/api/appointments");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var results = await response.Content.ReadFromJsonAsync<List<AppointmentDto>>();
+        results.Should().NotBeNull();
+        results.Should().HaveCount(2);
+        results.Should().Contain(a => a.Title == "Appointment 1");
+        results.Should().Contain(a => a.Title == "Appointment 2");
+    }
+
+    [Fact]
+    public async Task GetAll_WhenAuthenticatedAsAdmin_AndNoAppointments_ReturnsEmptyList()
+    {
+        // Arrange
+        var client = CreateAuthenticatedClient(TestAuthTokens.ValidAdminToken);
+
+        // Act
+        var response = await client.GetAsync("/api/appointments");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var results = await response.Content.ReadFromJsonAsync<List<AppointmentDto>>();
+        results.Should().NotBeNull();
+        results.Should().BeEmpty();
+    }
+
+    private HttpClient CreateAuthenticatedClient(string token)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return client;
     }
 }
 
-public class FakeProductRepository : IProductRepository
+// Helper class for test auth tokens
+public static class TestAuthTokens
 {
-    private readonly Dictionary<Guid, Product> _products = new();
-    private Exception? _exception;
-
-    public void AddProduct(Product product)
-    {
-        _products[product.Id] = product;
-    }
-
-    public void SetupException(Exception exception)
-    {
-        _exception = exception;
-    }
-
-    public Task<Product?> GetByIdAsync(Guid id)
-    {
-        if (_exception is not null)
-            throw _exception;
-
-        _products.TryGetValue(id, out var product);
-        return Task.FromResult(product);
-    }
-}
-
-public static class TestTokenGenerator
-{
-    public static string GenerateToken(string userId, string role)
-    {
-        var claims = new[]
-        {
-            new System.Security.Claims.Claim("sub", userId),
-            new System.Security.Claims.Claim("role", role)
-        };
-
-        var key = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
-            System.Text.Encoding.UTF8.GetBytes("super-secret-test-key-that-is-long-enough-for-hmac"));
-        var creds = new Microsoft.IdentityModel.Tokens.SigningCredentials(
-            key, Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256);
-
-        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityToken(
-            issuer: "test-issuer",
-            audience: "test-audience",
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
-            signingCredentials: creds);
-
-        return new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(token);
-    }
+    public const string ValidUserToken = "test-user-token";
+    public const string ValidAdminToken = "test-admin-token";
 }
 ```

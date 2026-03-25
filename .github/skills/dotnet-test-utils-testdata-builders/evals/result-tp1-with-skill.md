@@ -1,20 +1,21 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` domain entity in our .NET test utils project. The entity has properties like Id, Amount, Currency, and IssuedDate. We already have an InvoiceFactory with Default and Random presets."
+- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` domain entity in our billing module. The Invoice has properties Id (Guid), InvoiceNumber (string), Amount (decimal), IssuedDate (DateTime), and Status (InvoiceStatus enum). The project namespace is BillingApi. Also create the corresponding InvoiceCreateDtoBuilder that maps from the Invoice entity to InvoiceCreateDto."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** 2026-03-20
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-testdata-builders`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
-### File: `TestData/Builders/InvoiceBuilder.cs`
+### InvoiceBuilder.cs
 
 ```csharp
-using {Namespace}.Core.Invoices;
-using {Namespace}.Tests.Utils.TestData.Factories;
+using BillingApi.Core.Invoices;
+using BillingApi.Tests.Utils.TestData.Factories;
 
-namespace {Namespace}.Tests.Utils.TestData.Builders;
+namespace BillingApi.Tests.Utils.TestData.Builders;
 
 public static class InvoiceBuilder
 {
@@ -31,32 +32,64 @@ public static class InvoiceBuilder
 }
 ```
 
-### Usage Examples
+### InvoiceCreateDtoBuilder.cs
 
 ```csharp
-// Build with default values
-var defaultInvoice = InvoiceBuilder.Default.Build();
+using BillingApi.Adapters.HttpControllers.Invoices;
+using BillingApi.Core.Invoices;
+using BillingApi.Tests.Utils.TestData.Factories;
 
-// Build with random values
-var randomInvoice = InvoiceBuilder.Random.Build();
+namespace BillingApi.Tests.Utils.TestData.Builders;
 
-// Customize properties using With()
-var customInvoice = InvoiceBuilder.Default
-    .With(i => i.Amount = 250.00m)
-    .With(i => i.Currency = "EUR")
-    .Build();
+public static class InvoiceCreateDtoBuilder
+{
+    public static TestDataBuilder<InvoiceCreateDto> Default
+        => From(InvoiceFactory.Default);
 
-// Customize multiple properties
-var specificInvoice = InvoiceBuilder.Random
-    .With(i => i.Id = Guid.NewGuid())
-    .With(i => i.Amount = 1000.00m)
-    .With(i => i.Currency = "USD")
-    .With(i => i.IssuedDate = new DateTime(2026, 1, 15))
-    .Build();
+    public static TestDataBuilder<InvoiceCreateDto> Random
+        => From(InvoiceFactory.Random);
 
-// Build from an existing instance
-var existingInvoice = InvoiceFactory.Default;
-var modifiedInvoice = InvoiceBuilder.From(existingInvoice)
-    .With(i => i.Currency = "GBP")
-    .Build();
+    public static TestDataBuilder<InvoiceCreateDto> From(Invoice entity)
+    {
+        return new TestDataBuilder<InvoiceCreateDto>(new InvoiceCreateDto
+        {
+            Id = entity.Id,
+            InvoiceNumber = entity.InvoiceNumber,
+            Amount = entity.Amount,
+            IssuedDate = entity.IssuedDate,
+            Status = entity.Status,
+        });
+    }
+}
+```
+
+### TestDataBuilder.cs (generic base class, if not already present)
+
+```csharp
+using Newtonsoft.Json;
+
+namespace BillingApi.Tests.Utils.TestData.Builders;
+
+public class TestDataBuilder<T>
+{
+    private readonly T _data;
+
+    public TestDataBuilder(T data)
+    {
+        // Create a deep copy to prevent side effects
+        var serialized = JsonConvert.SerializeObject(data);
+        _data = JsonConvert.DeserializeObject<T>(serialized)!;
+    }
+
+    public TestDataBuilder<T> With(Action<T> update)
+    {
+        update(_data);
+        return this;
+    }
+
+    public T Build()
+    {
+        return _data;
+    }
+}
 ```

@@ -1,28 +1,80 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` domain entity in our .NET test utils project. The entity has properties like Id, Amount, Currency, and IssuedDate. We already have an InvoiceFactory with Default and Random presets."
+- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` domain entity in our billing module. The Invoice has properties Id (Guid), InvoiceNumber (string), Amount (decimal), IssuedDate (DateTime), and Status (InvoiceStatus enum). The project namespace is BillingApi. Also create the corresponding InvoiceCreateDtoBuilder that maps from the Invoice entity to InvoiceCreateDto."
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
-```csharp
-using System;
+### InvoiceStatus.cs
 
-namespace TestUtils.Builders;
+```csharp
+namespace BillingApi;
+
+public enum InvoiceStatus
+{
+    Draft,
+    Sent,
+    Paid,
+    Overdue,
+    Cancelled
+}
+```
+
+### Invoice.cs
+
+```csharp
+namespace BillingApi;
+
+public class Invoice
+{
+    public Guid Id { get; set; }
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public DateTime IssuedDate { get; set; }
+    public InvoiceStatus Status { get; set; }
+}
+```
+
+### InvoiceCreateDto.cs
+
+```csharp
+namespace BillingApi;
+
+public class InvoiceCreateDto
+{
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public DateTime IssuedDate { get; set; }
+    public InvoiceStatus Status { get; set; }
+}
+```
+
+### InvoiceBuilder.cs
+
+```csharp
+namespace BillingApi.Tests.Builders;
 
 public class InvoiceBuilder
 {
     private Guid _id = Guid.NewGuid();
+    private string _invoiceNumber = "INV-001";
     private decimal _amount = 100.00m;
-    private string _currency = "EUR";
     private DateTime _issuedDate = DateTime.UtcNow;
+    private InvoiceStatus _status = InvoiceStatus.Draft;
 
     public InvoiceBuilder WithId(Guid id)
     {
         _id = id;
+        return this;
+    }
+
+    public InvoiceBuilder WithInvoiceNumber(string invoiceNumber)
+    {
+        _invoiceNumber = invoiceNumber;
         return this;
     }
 
@@ -32,15 +84,15 @@ public class InvoiceBuilder
         return this;
     }
 
-    public InvoiceBuilder WithCurrency(string currency)
-    {
-        _currency = currency;
-        return this;
-    }
-
     public InvoiceBuilder WithIssuedDate(DateTime issuedDate)
     {
         _issuedDate = issuedDate;
+        return this;
+    }
+
+    public InvoiceBuilder WithStatus(InvoiceStatus status)
+    {
+        _status = status;
         return this;
     }
 
@@ -49,52 +101,89 @@ public class InvoiceBuilder
         return new Invoice
         {
             Id = _id,
+            InvoiceNumber = _invoiceNumber,
             Amount = _amount,
-            Currency = _currency,
-            IssuedDate = _issuedDate
+            IssuedDate = _issuedDate,
+            Status = _status
         };
     }
 
-    public static InvoiceBuilder Default()
-    {
-        return new InvoiceBuilder()
-            .WithId(Guid.Parse("00000000-0000-0000-0000-000000000001"))
-            .WithAmount(250.00m)
-            .WithCurrency("EUR")
-            .WithIssuedDate(new DateTime(2025, 1, 15, 0, 0, 0, DateTimeKind.Utc));
-    }
+    public static InvoiceBuilder Default() => new();
 
-    public static InvoiceBuilder Random()
-    {
-        return new InvoiceBuilder()
-            .WithId(Guid.NewGuid())
-            .WithAmount(InvoiceFactory.Random().Amount)
-            .WithCurrency(InvoiceFactory.Random().Currency)
-            .WithIssuedDate(InvoiceFactory.Random().IssuedDate);
-    }
+    public static InvoiceBuilder PaidInvoice() =>
+        new InvoiceBuilder()
+            .WithStatus(InvoiceStatus.Paid)
+            .WithAmount(250.00m);
+
+    public static InvoiceBuilder OverdueInvoice() =>
+        new InvoiceBuilder()
+            .WithStatus(InvoiceStatus.Overdue)
+            .WithIssuedDate(DateTime.UtcNow.AddDays(-60));
 }
 ```
 
-### Usage Examples
+### InvoiceCreateDtoBuilder.cs
 
 ```csharp
-// Using the Default preset
-var invoice = InvoiceBuilder.Default().Build();
+namespace BillingApi.Tests.Builders;
 
-// Using the Random preset
-var invoice = InvoiceBuilder.Random().Build();
+public class InvoiceCreateDtoBuilder
+{
+    private string _invoiceNumber = "INV-001";
+    private decimal _amount = 100.00m;
+    private DateTime _issuedDate = DateTime.UtcNow;
+    private InvoiceStatus _status = InvoiceStatus.Draft;
 
-// Customizing specific properties
-var invoice = InvoiceBuilder.Default()
-    .WithAmount(500.00m)
-    .WithCurrency("USD")
-    .Build();
+    public InvoiceCreateDtoBuilder WithInvoiceNumber(string invoiceNumber)
+    {
+        _invoiceNumber = invoiceNumber;
+        return this;
+    }
 
-// Full customization
-var invoice = new InvoiceBuilder()
-    .WithId(Guid.NewGuid())
-    .WithAmount(1234.56m)
-    .WithCurrency("GBP")
-    .WithIssuedDate(new DateTime(2026, 3, 20, 0, 0, 0, DateTimeKind.Utc))
-    .Build();
+    public InvoiceCreateDtoBuilder WithAmount(decimal amount)
+    {
+        _amount = amount;
+        return this;
+    }
+
+    public InvoiceCreateDtoBuilder WithIssuedDate(DateTime issuedDate)
+    {
+        _issuedDate = issuedDate;
+        return this;
+    }
+
+    public InvoiceCreateDtoBuilder WithStatus(InvoiceStatus status)
+    {
+        _status = status;
+        return this;
+    }
+
+    public InvoiceCreateDto Build()
+    {
+        return new InvoiceCreateDto
+        {
+            InvoiceNumber = _invoiceNumber,
+            Amount = _amount,
+            IssuedDate = _issuedDate,
+            Status = _status
+        };
+    }
+
+    public static InvoiceCreateDtoBuilder FromInvoice(Invoice invoice)
+    {
+        return new InvoiceCreateDtoBuilder()
+            .WithInvoiceNumber(invoice.InvoiceNumber)
+            .WithAmount(invoice.Amount)
+            .WithIssuedDate(invoice.IssuedDate)
+            .WithStatus(invoice.Status);
+    }
+
+    public static InvoiceCreateDtoBuilder FromInvoiceBuilder(InvoiceBuilder invoiceBuilder)
+    {
+        var invoice = invoiceBuilder.Build();
+        return FromInvoice(invoice);
+    }
+
+    public static InvoiceCreateDtoBuilder Default() => new();
+}
 ```

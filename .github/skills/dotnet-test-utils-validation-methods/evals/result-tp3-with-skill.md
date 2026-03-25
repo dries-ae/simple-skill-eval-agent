@@ -1,39 +1,44 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a validation extension for an InvoiceDetailsDto that validates the DTO against an Invoice entity and a collection of related InvoiceLineItem entities. The validation should check that the DTO's Id, Number, and TotalAmount match the Invoice, and that the LineItemIds contain all Ids from the InvoiceLineItem collection. Place it in the Tests.Utils.Validation folder."
+- **Test Prompt:** "Add validation methods for AppointmentDetailsDto — it's a DTO that aggregates an Appointment entity with a list of related TimeSlot entities. I need to verify the DTO properties map correctly to the source Appointment and that the TimeSlot ids are all present."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-validation-methods`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-validation-methods`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
 using FluentAssertions;
-using MyProject.Adapters.HttpControllers.Invoices;
-using MyProject.Core.Invoices;
+using MyProject.Adapters.HttpControllers.Appointments;
+using MyProject.Core.Appointments;
+using MyProject.Core.TimeSlots;
 
 namespace MyProject.Tests.Utils.Validation;
 
-public static class InvoiceDetailsDtoValidation
+public static class AppointmentDetailsDtoValidation
 {
+    // Validate with a single related TimeSlot
     public static bool ValidateContent(
-        this InvoiceDetailsDto actual,
-        Invoice invoice,
-        InvoiceLineItem invoiceLineItem)
+        this AppointmentDetailsDto actual,
+        Appointment appointment,
+        TimeSlot timeSlot)
     {
-        return ValidateContent(actual, invoice, [invoiceLineItem]);
+        return ValidateContent(actual, appointment, [timeSlot]);
     }
 
+    // Validate with multiple related TimeSlots
     public static bool ValidateContent(
-        this InvoiceDetailsDto actual,
-        Invoice invoice,
-        IEnumerable<InvoiceLineItem> invoiceLineItems)
+        this AppointmentDetailsDto actual,
+        Appointment appointment,
+        IEnumerable<TimeSlot> timeSlots)
     {
-        actual.Id.Should().Be(invoice.Id);
-        actual.Number.Should().Be(invoice.Number);
-        actual.TotalAmount.Should().Be(invoice.TotalAmount);
-        actual.LineItemIds.Should().Contain(invoiceLineItems.Select(x => x.Id));
+        actual.Id.Should().Be(appointment.Id);
+        actual.Title.Should().Be(appointment.Title);
+        actual.Description.Should().Be(appointment.Description);
+        actual.Date.Should().Be(appointment.Date);
+        actual.TimeSlotIds.Should().BeEquivalentTo(timeSlots.Select(x => x.Id));
         return true;
     }
 }

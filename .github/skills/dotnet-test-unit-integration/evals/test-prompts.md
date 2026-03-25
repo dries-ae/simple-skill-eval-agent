@@ -9,54 +9,62 @@
 
 | # | Guardrail | Category |
 |---|-----------|----------|
-| G1 | Test files must be placed in `{ProjectName}.Tests.Unit.Integration/{EntityPlural}/{Entity}_{HttpAction}.cs` | Structure |
-| G2 | Test class name must follow the pattern `{Entity}_{HttpAction}` (e.g., `Order_Create`, `Order_GetById`) | Naming |
-| G3 | Test method name must follow the pattern `{HttpVerb}_{Entity}_{Scenario}_{ExpectedOutcome}` | Naming |
-| G4 | Every test class must have the `[Collection(ApiCollectionFixture.Identifier)]` attribute | Structure |
-| G5 | Constructor must inject `ApiFixture` and `ITestOutputHelper`, initialize a `RequestHelper`, and call `.Initialise()` on all Fakes | Structure |
-| G6 | Tests must follow the Arrange-Act-Assert pattern | Structure |
-| G7 | HTTP requests must always be made through `RequestHelper` methods (`GetAsync`, `PostAsync`, etc.) with the expected `HttpStatusCode` | Required Element |
-| G8 | Test data must be created using TestDataBuilders with the `.Random.With().Build()` pattern | Required Element |
-| G9 | Assertions must use validation extension methods (`ValidateContent()`, `ValidateBadRequest()`, etc.) — never raw FluentAssertions (except `.BeEquivalentTo()`) | Required Element / Prohibited Pattern |
-| G10 | Fake interactions must be verified using NSubstitute's `Received()` / `DidNotReceive()` on `Fake.Substitute` | Required Element |
-| G11 | Pre-populate shared test data using `Fake.Given()` and store as class fields; use `Fake.Get()` to retrieve entities from in-memory store | Required Element |
-| G12 | Tests must be ordered: happy path first, then alternative scenarios, then error cases | Ordering |
-| G13 | Each endpoint must include security tests: `WithoutAuthentication_ReturnsUnauthorized`, `ForDifferentUser_ReturnsForbidden`, role-based access | Required Element |
-| G14 | Each endpoint must include validation tests (`WithoutRequiredProperties_ReturnsBadRequest`, `WithInvalidData_ReturnsBadRequest`) and error handling tests (`RepositoryError_ReturnsInternalServerError`) | Required Element |
-| G15 | Required using statements must be present: `System.Net`, `FluentAssertions`, `Microsoft.AspNetCore.Mvc`, `NSubstitute`, `NSubstitute.ExceptionExtensions`, `NSubstitute.ReturnsExtensions`, `Xunit.Abstractions`, plus project-specific namespaces | Required Element |
-| G16 | If a TestDataBuilder, Fake, or Validation extension is missing, generate it first using the appropriate companion skill | Dependency |
+| G1 | Test files must be placed in `{ProjectName}.Tests.Unit.Integration/{EntityPlural}/{Entity}_{HttpAction}.cs` | Naming |
+| G2 | Test class names must follow `{Entity}_{HttpAction}` pattern (e.g., `Order_Create`, `Order_GetById`) | Naming |
+| G3 | Test method names must follow `{HttpVerb}_{Entity}_{Scenario}_{ExpectedOutcome}` pattern | Naming |
+| G4 | Test classes must have `[Collection(ApiCollectionFixture.Identifier)]` attribute | Required elements |
+| G5 | Constructor must accept `ApiFixture fixture` and `ITestOutputHelper output` and store them as private readonly fields | Structure |
+| G6 | Constructor must call `.Initialise()` on all Fakes to reset state between tests | Ordering |
+| G7 | Constructor must initialize `RequestHelper` with `_output`, `_fixture.HttpClient`, and the base endpoint URL | Structure |
+| G8 | All tests must follow the Arrange-Act-Assert pattern with explicit comments | Structure |
+| G9 | All HTTP requests must be made through `RequestHelper` methods (`GetAsync`, `PostAsync`, `PatchAsync`, `PutAsync`, `DeleteAsync`) | Required elements |
+| G10 | Every HTTP request must specify the expected `HttpStatusCode` | Required elements |
+| G11 | Test data must be created using `TestDataBuilders` with `.Random` and `.With()` for overrides — never inline | Required elements |
+| G12 | Assertions must use validation extension methods (`ValidateContent()`, `ValidateBadRequest()`, `ValidateNotFound()`, etc.) — never raw FluentAssertions except `.BeEquivalentTo()` | Prohibited patterns |
+| G13 | Pre-populate test data using `Fake.Given()` and store as class-level fields when shared across tests | Required elements |
+| G14 | Verify both response content AND repository/service interactions using NSubstitute `Received()` / `DidNotReceive()` | Required elements |
+| G15 | Tests must be ordered: happy path first, then alternative paths, then error cases | Ordering |
+| G16 | Must include authentication/authorization test scenarios: Unauthorized (no token), Forbidden (insufficient role/different user) | Required elements |
+| G17 | Must include validation test scenarios: missing required fields, invalid data, invalid format | Required elements |
+| G18 | Must include error handling test scenarios: repository errors, external service errors returning InternalServerError | Required elements |
+| G19 | Must include edge case test scenarios: unknown ID returns NotFound, invalid ID format, empty collections | Required elements |
+| G20 | Required using statements must include `System.Net`, `FluentAssertions`, `Microsoft.AspNetCore.Mvc`, `NSubstitute`, `NSubstitute.ExceptionExtensions`, `NSubstitute.ReturnsExtensions`, `Xunit.Abstractions`, and project-specific namespaces | Required elements |
+| G21 | Use NSubstitute patterns: `.Substitute` property for mocking, `Arg.Is<T>()` / `Arg.Any<T>()` for argument matching, `.Returns()` / `.Throws()` for behavior setup | Code style |
+| G22 | Test methods must be `async Task` with `[Fact]` attribute | Code style |
+| G23 | Use `RequestHelper.AuthorizeHttpClient()` and `RemoveAuthorization()` to control auth state per test | Required elements |
+| G24 | If required TestDataBuilders, Fakes, or Validation extensions are missing, generate them first using the appropriate companion skills | Required elements |
 
 ## Test Prompts
 
 ### TP1 (Positive)
-- **Prompt:** "Write unit integration tests for the POST /api/orders/ endpoint that creates a new order. The handler uses IOrderRepository and IPaymentService. Include tests for successful creation, missing required fields, unauthorized access, and repository errors."
-- **Guardrails exercised:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G12, G13, G14, G15
-- **Justification:** This is a direct request to implement unit integration tests for a create (POST) endpoint. It names specific ports (IOrderRepository, IPaymentService) and explicitly asks for happy path, validation, auth, and error scenarios — covering the full test structure, naming conventions, constructor setup, AAA pattern, RequestHelper usage, assertion rules, and security/error coverage guardrails.
+- **Prompt:** "I'm building a healthcare API with a Patient entity that has properties like FirstName (string), LastName (string), DateOfBirth (DateTime), Email (string), and InsuranceNumber (string). The Patient resource lives at /api/patients/ and supports POST to create a new patient. The endpoint requires Admin role authorization and calls an external validation service to verify the insurance number. Set up the full unit integration test class covering the create operation, including all edge cases and security checks."
+- **Guardrails exercised:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G11, G14, G15, G16, G17, G18, G20, G21, G22, G23, G24
+- **Justification:** This is an explicit request to create a unit integration test class for a POST/Create endpoint with specific domain details, auth requirements, and external service dependency. It directly falls within the skill's scope and should exercise naming conventions, constructor setup, AAA pattern, comprehensive test scenarios, and interaction verification.
 
 ### TP2 (Positive)
-- **Prompt:** "Generate the unit integration test class for GET /api/products/{id}. The endpoint requires authentication and uses FakeProductRepository. Make sure to test not found, forbidden for different users, and internal server error scenarios."
-- **Guardrails exercised:** G2, G3, G4, G5, G6, G7, G10, G11, G12, G13, G14
-- **Justification:** This prompt targets a GET-by-ID endpoint, exercising the given-data pattern (G11) with `Fake.Given()` stored as a class field, the Fake interaction verification pattern (G10), and the full set of error/auth scenarios (G13, G14). It also tests class naming for a Get action (G2) and ordering of tests (G12).
+- **Prompt:** "How would I write unit integration tests for retrieving a single Appointment by ID and for listing all Appointments in our scheduling module? The GET endpoints are at /api/appointments/{id} and /api/appointments/. Both require the user to be authenticated but the GetAll endpoint is admin-only. We already have AppointmentBuilder, FakeAppointmentRepository, and the validation extensions in place."
+- **Guardrails exercised:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G12, G13, G14, G15, G16, G19, G20, G22, G23
+- **Justification:** This question-style prompt asks for GET by ID and GET all test classes, covering both single-resource and collection retrieval patterns. It references existing test utils and asks about auth differentiation (user vs admin), which exercises the authorization testing guardrails, edge cases like NotFound and empty collections, and the pattern for pre-populating given data.
 
 ### TP3 (Positive)
-- **Prompt:** "I need unit integration tests for the PATCH /api/invoices/{id} endpoint. The InvoicePatchDto has optional fields. Use InvoicePatchDtoBuilder for the request body and validate the response with ValidateContent. Also verify that the FakeInvoiceRepository received the update call."
-- **Guardrails exercised:** G1, G3, G6, G7, G8, G9, G10, G15, G16
-- **Justification:** This prompt specifically names TestDataBuilders (G8), validation extension methods (G9), and Fake interaction verification (G10) — the three core test utility guardrails. Mentioning a PATCH action tests method naming for update scenarios (G3). The reference to optional fields exercises edge-case coverage. If `InvoicePatchDtoBuilder` doesn't exist, G16 requires generating it first.
+- **Prompt:** "Add unit integration tests for the Invoice PATCH endpoint."
+- **Guardrails exercised:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G11, G12, G13, G14, G15, G16, G17, G18, G19, G20, G21, G22, G23, G24
+- **Justification:** This intentionally brief prompt gives only the entity name and HTTP action. The skill must infer the full test structure — file location, class name, method names, constructor setup, comprehensive test scenarios (happy path, validation, auth, errors), and generate or reference any missing test utilities. The vagueness forces the skill to apply all conventions by default.
 
 ### TP4 (Negative)
-- **Prompt:** "Create a FakeInvoiceRepository class for the IInvoiceRepository port. It should use NSubstitute, have an Initialise method to reset state, a Given method to seed data, and a Get method to retrieve entities from the in-memory collection."
+- **Prompt:** "Create a FakeInvoiceRepository class for the Invoice entity. The repository interface IInvoiceRepository has methods GetById, GetAll, Create, Update, and Delete. The Fake should use NSubstitute and support Given/Get/Initialise methods."
 - **Expected skill:** `dotnet-test-utils-testdoubles-fakes`
-- **Justification:** Although this prompt mentions Fakes which are used heavily in unit integration tests, the request is specifically about creating the Fake test double class itself — not about writing test methods. This falls squarely within the `dotnet-test-utils-testdoubles-fakes` skill, which handles generating Fake implementations of outgoing ports, not the `dotnet-test-unit-integration` skill which consumes those Fakes in test classes.
+- **Justification:** Although this prompt involves the same testing ecosystem and mentions NSubstitute and Fakes (which are referenced in the unit integration test skill), it is specifically asking for the creation of a test double — a Fake implementation of an outgoing port. This falls under the `dotnet-test-utils-testdoubles-fakes` skill, not the unit integration test skill which consumes Fakes but does not define how to build them.
 
 ## Other Skills in Workspace
 
 | Name | Description |
 |------|-------------|
-| `dotnet-dev-handler` | Guidelines on Handler class development that encapsulate business logic in .NET AspNetCore solution using the ports and adapters architecture pattern. |
-| `dotnet-dev-http-controller` | Guidelines on HTTP controller development in .NET AspNetCore using the Microsoft.AspNetCore.Mvc package, following the ports and adapters architecture pattern. |
-| `dotnet-test-integration` | Guidelines for implementing Integration Tests for .NET APIs using the ports and adapters architecture. Tests verify adapter implementations against real infrastructure such as databases (via Testcontainers) and external APIs (via WireMock). |
-| `dotnet-test-utils-testdata-builders` | Guidelines for implementing TestDataBuilder classes in automated tests for .NET solutions, using the builder pattern to construct and customize test data objects. |
-| `dotnet-test-utils-testdata-factories` | Automated generation of TestDataFactory utilities using the Bogus library to generate random, realistic data for domain entities. |
-| `dotnet-test-utils-testdoubles-fakes` | Generate TestDoubles (Fakes) to support automated tests in a .NET solution using the ports and adapters architecture, implemented using NSubstitute. |
-| `dotnet-test-utils-validation-methods` | Generate, use, and maintain validation extension methods for automated tests in .NET projects for reusable assertions. |
-| `skill-evals` | Guidelines for evaluating the quality of Copilot agent skills, covering skill selection and guardrail compliance evaluation dimensions. |
+| `dotnet-dev-handler` | This agent skill provides guidelines on Handler class development that encapsulate business logic in .Net AspNetCore solution using the ports and adapters architecture pattern. |
+| `dotnet-dev-http-controller` | This agent skill provides guidelines on HTTP controller development in .Net AspNetCore using the Microsoft.AspNetCore.Mvc package. Guidelines in this skill follow the ports and adapters architecture pattern. |
+| `dotnet-test-utils-testdata-builders` | This agent skill provides comprehensive guidelines for implementing TestDataBuilder classes in automated tests for .NET solutions. |
+| `dotnet-test-utils-testdata-factories` | This agent skill enables the automated generation of TestDataFactory utilities to support TestDataBuilders in .NET projects. |
+| `dotnet-test-utils-testdoubles-fakes` | This skill enables the AI agent to generate TestDoubles, specifically Fakes, to support automated tests in a .NET solution using the ports and adapters architecture. |
+| `dotnet-test-utils-validation-methods` | This skill enables AI agents to generate, use, and maintain validation extension methods for automated tests in .NET projects. |
+| `skill-evals` | This agent skill provides guidelines for evaluating the quality of Copilot agent skills. |
+| `agent-customization` | Create, update, review, fix, or debug VS Code agent customization files. |

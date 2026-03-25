@@ -1,52 +1,64 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Generate a factory class for the `Appointment` entity in the test utils project. The entity has Id (Guid), PatientId (Guid), DoctorId (Guid), ScheduledAt (DateTime), Notes (string), IsCancelled (bool), and Tags (List<string>). I need a Default, an Admin variant for doctor appointments, and a Random property."
+- **Test Prompt:** "I need a Bogus-based factory for generating test data for an `Order` domain object. Properties are Id (Guid), CustomerId (Guid), OrderDate (DateTime), TotalAmount (decimal), Status (OrderStatus enum), and Items (List<string>). Keep it simple — just Default and Random."
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
+public enum OrderStatus
+{
+    Pending,
+    Confirmed,
+    Shipped,
+    Delivered,
+    Cancelled
+}
+
+public class Order
+{
+    public Guid Id { get; set; }
+    public Guid CustomerId { get; set; }
+    public DateTime OrderDate { get; set; }
+    public decimal TotalAmount { get; set; }
+    public OrderStatus Status { get; set; }
+    public List<string> Items { get; set; } = new();
+}
+```
+
+```csharp
 using Bogus;
 
-namespace TestUtils.Factories;
-
-public static class AppointmentFactory
+public static class OrderFactory
 {
-    private static readonly Faker _faker = new();
-
-    public static Appointment Default => new()
+    public static Order Default()
     {
-        Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
-        PatientId = Guid.Parse("00000000-0000-0000-0000-000000000010"),
-        DoctorId = Guid.Parse("00000000-0000-0000-0000-000000000020"),
-        ScheduledAt = new DateTime(2026, 6, 15, 10, 0, 0, DateTimeKind.Utc),
-        Notes = "Routine checkup",
-        IsCancelled = false,
-        Tags = new List<string> { "general", "checkup" }
-    };
+        return new Order
+        {
+            Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            CustomerId = Guid.Parse("00000000-0000-0000-0000-000000000002"),
+            OrderDate = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc),
+            TotalAmount = 100.00m,
+            Status = OrderStatus.Pending,
+            Items = new List<string> { "Item1", "Item2" }
+        };
+    }
 
-    public static Appointment Admin => new()
+    public static Order Random()
     {
-        Id = Guid.Parse("00000000-0000-0000-0000-000000000002"),
-        PatientId = Guid.Parse("00000000-0000-0000-0000-000000000010"),
-        DoctorId = Guid.Parse("00000000-0000-0000-0000-000000000030"),
-        ScheduledAt = new DateTime(2026, 6, 20, 14, 0, 0, DateTimeKind.Utc),
-        Notes = "Doctor-scheduled admin appointment",
-        IsCancelled = false,
-        Tags = new List<string> { "admin", "doctor-scheduled" }
-    };
+        var faker = new Faker<Order>()
+            .RuleFor(o => o.Id, f => f.Random.Guid())
+            .RuleFor(o => o.CustomerId, f => f.Random.Guid())
+            .RuleFor(o => o.OrderDate, f => f.Date.Past(1))
+            .RuleFor(o => o.TotalAmount, f => f.Finance.Amount(10, 5000))
+            .RuleFor(o => o.Status, f => f.PickRandom<OrderStatus>())
+            .RuleFor(o => o.Items, f => f.Make(f.Random.Int(1, 5), () => f.Commerce.ProductName()).ToList());
 
-    public static Appointment Random => new Faker<Appointment>()
-        .RuleFor(a => a.Id, f => f.Random.Guid())
-        .RuleFor(a => a.PatientId, f => f.Random.Guid())
-        .RuleFor(a => a.DoctorId, f => f.Random.Guid())
-        .RuleFor(a => a.ScheduledAt, f => f.Date.Future())
-        .RuleFor(a => a.Notes, f => f.Lorem.Sentence())
-        .RuleFor(a => a.IsCancelled, f => f.Random.Bool())
-        .RuleFor(a => a.Tags, f => f.Make(f.Random.Int(1, 5), () => f.Lorem.Word()))
-        .Generate();
+        return faker.Generate();
+    }
 }
 ```

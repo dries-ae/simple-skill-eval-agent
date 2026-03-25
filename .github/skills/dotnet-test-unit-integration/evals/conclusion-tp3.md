@@ -1,53 +1,68 @@
 # Evaluation Conclusion
 
 ## Metadata
-- **Test Prompt:** "I need unit integration tests for the PATCH /api/invoices/{id} endpoint. The InvoicePatchDto has optional fields. Use InvoicePatchDtoBuilder for the request body and validate the response with ValidateContent. Also verify that the FakeInvoiceRepository received the update call."
+- **Test Prompt:** "Add unit integration tests for the Invoice PATCH endpoint."
 - **Skill:** `dotnet-test-unit-integration`
+- **Test case type:** Positive
+
+## Skill Selection Assessment
+
+- **Skill selected in natural run:** `dotnet-test-unit-integration`
+- **Expected selection:** `dotnet-test-unit-integration` (positive)
+- **Selection result:** ✅ Correct
+- **Selection reasoning:** The prompt explicitly asks to "Add unit integration tests" for a PATCH endpoint, which directly matches the skill's description of providing guidelines for implementing Unit Integration Tests for .NET APIs. The runner correctly identified this over other test utility skills (builders, fakes, validation methods) and production code skills (handler, controller).
 
 ## Guardrail Assessment
 
-| # | Guardrail | Category | With Skill | Without Skill | Skill Impact |
-|---|-----------|----------|------------|---------------|--------------|
-| G1 | Namespace follows `{ProjectName}.Tests.Unit.Integration/{EntityPlural}` | Naming | ✅ Pass | ❌ Fail | Positive |
-| G2 | Class name follows `{Entity}_{HttpAction}` pattern (e.g., `Invoice_Patch`) | Naming | ✅ Pass | ❌ Fail | Positive |
-| G3 | Test method names follow `{HttpVerb}_{Entity}_{Scenario}_{ExpectedOutcome}` pattern | Naming | ✅ Pass | ❌ Fail | Positive |
-| G4 | Class has `[Collection(ApiCollectionFixture.Identifier)]` attribute | Structure | ✅ Pass | ❌ Fail | Positive |
-| G5 | Constructor accepts `ApiFixture fixture` and `ITestOutputHelper output` | Structure | ✅ Pass | ❌ Fail | Positive |
-| G6 | Private readonly fields for `_fixture`, `_output`, `_requestHelper` | Structure | ✅ Pass | ❌ Fail | Positive |
-| G7 | Constructor calls `.Initialise()` on all Fakes | Structure | ✅ Pass | ❌ Fail | Positive |
-| G8 | Constructor uses `Fake.Given()` to pre-populate shared test data | Structure | ✅ Pass | ❌ Fail | Positive |
-| G9 | Constructor initializes `RequestHelper` with base endpoint | Structure | ✅ Pass | ❌ Fail | Positive |
-| G10 | Constructor calls `AuthorizeHttpClient()` for authenticated endpoints | Structure | ✅ Pass | ❌ Fail | Positive |
-| G11 | Uses `RequestHelper` methods for HTTP requests (not raw HttpClient) | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G12 | Uses typed generic parameter `<T>` for typed responses via RequestHelper | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G13 | Specifies expected `HttpStatusCode` as parameter in request call | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G14 | Uses validation extension methods (`ValidateContent()`, `ValidateNotFound()`, etc.) | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G15 | Uses `TestDataBuilders` with `.Random` static property | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G16 | Uses `.With(x => x.Property = value)` lambda syntax to override specific properties | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G17 | Verifies Fake interactions via `.Substitute.Received()` / `.DidNotReceive()` | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G18 | Uses `.Given()` on Fakes to seed data | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G19 | Never uses FluentAssertions directly in tests (except `.BeEquivalentTo()`) | Prohibited patterns | ✅ Pass | ❌ Fail | Positive |
-| G20 | Never writes inline data creation (uses builders instead) | Prohibited patterns | ✅ Pass | ❌ Fail | Positive |
-| G21 | Never uses raw `HttpClient` directly | Prohibited patterns | ✅ Pass | ❌ Fail | Positive |
-| G22 | Tests ordered: happy path first, then alternative, then error cases | Ordering | ✅ Pass | ✅ Pass | None |
-| G23 | Follows Arrange-Act-Assert pattern with comments | Code style | ✅ Pass | ✅ Pass | None |
-| G24 | Includes all required using statements (System.Net, FluentAssertions, Microsoft.AspNetCore.Mvc, NSubstitute, NSubstitute.ExceptionExtensions, NSubstitute.ReturnsExtensions, Xunit.Abstractions, project-specific) | Code style | ✅ Pass | ❌ Fail | Positive |
-| G25 | Includes authentication/authorization tests (Unauthorized, Forbidden) | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G26 | Includes validation tests (BadRequest) | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G27 | Includes error handling tests (InternalServerError) | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G28 | Includes edge case tests (NotFound, optional fields) | Required elements | ✅ Pass | ✅ Pass | None |
+| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
+|---|-----------|----------|---------|------------|---------------|--------------|
+| G1 | Test files in `{ProjectName}.Tests.Unit.Integration/{EntityPlural}/{Entity}_{HttpAction}.cs` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G2 | Class names follow `{Entity}_{HttpAction}` pattern | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G3 | Method names follow `{HttpVerb}_{Entity}_{Scenario}_{ExpectedOutcome}` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G4 | `[Collection(ApiCollectionFixture.Identifier)]` attribute | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G5 | Constructor accepts `ApiFixture` + `ITestOutputHelper`, stored as private readonly | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G6 | Constructor calls `.Initialise()` on all Fakes | Ordering | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G7 | Constructor initializes `RequestHelper` with `_output`, `_fixture.HttpClient`, base URL | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G8 | Arrange-Act-Assert pattern with explicit comments | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G9 | HTTP requests through `RequestHelper` methods | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G10 | Every HTTP request specifies expected `HttpStatusCode` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G11 | Test data via `TestDataBuilders` with `.Random` and `.With()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G12 | Assertions via validation extension methods, no raw FluentAssertions except `.BeEquivalentTo()` | Prohibited patterns | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G13 | Pre-populate data via `Fake.Given()`, class-level fields for shared data | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G14 | Verify response content AND interactions via `Received()` / `DidNotReceive()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G15 | Test ordering: happy path → alternative → error cases | Ordering | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G16 | Auth test scenarios: Unauthorized (no token), Forbidden (different user/insufficient role) | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G17 | Validation test scenarios: missing required fields, invalid data, invalid format | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G18 | Error handling test scenarios: repository/service errors → InternalServerError | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G19 | Edge case scenarios: unknown ID → NotFound, invalid ID format, empty collections | Required elements | ✅ Pass | ❌ Fail | ✅ Pass | Negative |
+| G20 | Required using statements (`System.Net`, `FluentAssertions`, `NSubstitute`, etc.) | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G21 | NSubstitute patterns: `.Substitute`, `Arg.Is<T>()`/`Arg.Any<T>()`, `.Returns()`/`.Throws()` | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G22 | Test methods are `async Task` with `[Fact]` | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G23 | Use `AuthorizeHttpClient()` and `RemoveAuthorization()` for auth control | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G24 | Generate missing TestDataBuilders/Fakes/Validation extensions via companion skills | Required elements | ❌ Fail | ❌ Fail | ❌ Fail | None |
+
+### Guardrail Failure Details
+
+- **G19 (With Skill):** The with-skill output is missing a test for invalid ID format (e.g., passing a non-GUID string). The natural output includes `Patch_Invoice_ForInvalidId_ReturnsNotFound` but the with-skill output omits this edge case entirely.
+- **G19 (Without Skill):** N/A — the without-skill output actually includes a `PatchInvoice_WithInvalidId_ReturnsBadRequest` test and a `PatchInvoice_WithNonExistentId_ReturnsNotFound` test, so it passes this guardrail.
+- **G24 (Natural):** The output references `InvoicePatchDtoBuilder`, `InvoiceBuilder`, `FakeInvoiceRepository`, and validation extension methods but does not mention checking for their existence or generating them via companion skills. Given the intentionally vague prompt that doesn't state these utilities exist, the output should have addressed this.
+- **G24 (With Skill):** Same as natural — references builders, fakes, and validation extensions without generating or noting the need to generate missing ones.
+- **G24 (Without Skill):** Does not use TestDataBuilders, Fakes, or validation extensions at all, so the question of generating missing ones is moot, but the guardrail is still violated since these are required patterns.
 
 ## Summary
 
-- **Total guardrails evaluated:** 28
-- **With-skill pass rate:** 28/28 (100%)
-- **Without-skill pass rate:** 3/28 (10.7%)
-- **Guardrails uniquely enforced by skill:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G11, G12, G13, G14, G15, G16, G17, G18, G19, G20, G21, G24, G25, G26, G27
-- **Guardrails violated despite skill:** none
-- **Guardrails followed without skill:** G22, G23, G28
+- **Total guardrails evaluated:** 24
+- **Skill selection:** ✅ Correct
+- **Natural pass rate:** 23/24 (95.8%)
+- **With-skill pass rate:** 22/24 (91.7%)
+- **Without-skill pass rate:** 4/24 (16.7%)
+- **Guardrails uniquely enforced by skill:** G1, G2, G3, G4, G5, G6, G7, G9, G10, G11, G12, G13, G14, G15, G16, G18, G20, G21, G23
+- **Guardrails violated despite skill:** G24 (both natural and with-skill), G19 (with-skill only)
+- **Guardrails followed without skill:** G8, G17, G19, G22
+- **Natural vs with-skill alignment:** 95.8% (23/24 guardrails agree)
 
 ## Verdict
 
 SKILL EFFECTIVE
 
-The skill achieved a 100% pass rate compared to only 10.7% without it, demonstrating decisive impact across 25 of 28 guardrails. The without-skill output used entirely different conventions — raw HttpClient, `IClassFixture`, inline data creation, FluentAssertions for assertions, no RequestHelper, no `.Initialise()`/`.Given()` pattern, and omitted security and error scenario tests. The only guardrails met without the skill were generic best practices (AAA pattern, test ordering, and including a NotFound edge case) that any competent .NET test generator would follow.
+The skill was correctly selected in the natural run and demonstrates overwhelming impact: 19 out of 24 guardrails are uniquely enforced by the skill, with the without-skill output passing only 4 guardrails (16.7%) compared to 23 (95.8%) for the natural run. This is particularly impressive given the TP3 prompt's intentional brevity ("Add unit integration tests for the Invoice PATCH endpoint."), which forces the skill to infer and apply all conventions by default. The only weaknesses are the consistently missed G24 (generating missing companion utilities) across all outputs and the with-skill output's omission of the invalid ID format edge case (G19).

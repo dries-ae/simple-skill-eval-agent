@@ -1,303 +1,197 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I need unit integration tests for the PATCH /api/invoices/{id} endpoint. The InvoicePatchDto has optional fields. Use InvoicePatchDtoBuilder for the request body and validate the response with ValidateContent. Also verify that the FakeInvoiceRepository received the update call."
+- **Test Prompt:** "Add unit integration tests for the Invoice PATCH endpoint."
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
 using System.Net;
 using System.Net.Http.Json;
-using FluentAssertions;
-using NSubstitute;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace Api.Tests.UnitIntegration.Invoices;
+namespace Api.Tests.Integration;
 
-public class PatchInvoiceTests : IClassFixture<ApiFixture>
+public class PatchInvoiceTests : IClassFixture<WebApplicationFactory<Program>>
 {
-    private readonly ApiFixture _fixture;
     private readonly HttpClient _client;
+    private readonly WebApplicationFactory<Program> _factory;
 
-    public PatchInvoiceTests(ApiFixture fixture)
+    public PatchInvoiceTests(WebApplicationFactory<Program> factory)
     {
-        _fixture = fixture;
-        _client = fixture.CreateClient();
+        _factory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                // Replace real dependencies with test doubles as needed
+                // e.g., services.AddScoped<IInvoiceRepository, FakeInvoiceRepository>();
+            });
+        });
+        _client = _factory.CreateClient();
     }
 
     [Fact]
-    public async Task PatchInvoice_WithAllFields_ReturnsOkAndUpdatesRepository()
+    public async Task PatchInvoice_WithValidPayload_ReturnsOk()
     {
         // Arrange
-        var invoiceId = Guid.NewGuid();
-        var existingInvoice = new Invoice
+        var invoiceId = await CreateTestInvoice();
+        var patchPayload = new
         {
-            Id = invoiceId,
-            InvoiceNumber = "INV-001",
-            Amount = 100.00m,
-            Description = "Original description",
-            Status = "Draft"
+            Description = "Updated description",
+            DueDate = DateTime.UtcNow.AddDays(30)
         };
 
-        _fixture.FakeInvoiceRepository.GetByIdAsync(invoiceId)
-            .Returns(existingInvoice);
-
-        _fixture.FakeInvoiceRepository.UpdateAsync(Arg.Any<Invoice>())
-            .Returns(Task.CompletedTask);
-
-        var patchDto = new InvoicePatchDtoBuilder()
-            .WithAmount(250.00m)
-            .WithDescription("Updated description")
-            .WithStatus("Sent")
-            .Build();
-
         // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchDto);
+        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchPayload);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var content = await response.ValidateContent<InvoiceDto>();
-        content.Id.Should().Be(invoiceId);
-        content.Amount.Should().Be(250.00m);
-        content.Description.Should().Be("Updated description");
-        content.Status.Should().Be("Sent");
-
-        await _fixture.FakeInvoiceRepository.Received(1).UpdateAsync(Arg.Is<Invoice>(i =>
-            i.Id == invoiceId &&
-            i.Amount == 250.00m &&
-            i.Description == "Updated description" &&
-            i.Status == "Sent"));
-    }
-
-    [Fact]
-    public async Task PatchInvoice_WithOnlyAmount_ReturnsOkAndUpdatesOnlyAmount()
-    {
-        // Arrange
-        var invoiceId = Guid.NewGuid();
-        var existingInvoice = new Invoice
-        {
-            Id = invoiceId,
-            InvoiceNumber = "INV-002",
-            Amount = 100.00m,
-            Description = "Original description",
-            Status = "Draft"
-        };
-
-        _fixture.FakeInvoiceRepository.GetByIdAsync(invoiceId)
-            .Returns(existingInvoice);
-
-        _fixture.FakeInvoiceRepository.UpdateAsync(Arg.Any<Invoice>())
-            .Returns(Task.CompletedTask);
-
-        var patchDto = new InvoicePatchDtoBuilder()
-            .WithAmount(500.00m)
-            .Build();
-
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchDto);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var content = await response.ValidateContent<InvoiceDto>();
-        content.Id.Should().Be(invoiceId);
-        content.Amount.Should().Be(500.00m);
-        content.Description.Should().Be("Original description");
-        content.Status.Should().Be("Draft");
-
-        await _fixture.FakeInvoiceRepository.Received(1).UpdateAsync(Arg.Is<Invoice>(i =>
-            i.Id == invoiceId &&
-            i.Amount == 500.00m));
-    }
-
-    [Fact]
-    public async Task PatchInvoice_WithOnlyDescription_ReturnsOkAndUpdatesOnlyDescription()
-    {
-        // Arrange
-        var invoiceId = Guid.NewGuid();
-        var existingInvoice = new Invoice
-        {
-            Id = invoiceId,
-            InvoiceNumber = "INV-003",
-            Amount = 200.00m,
-            Description = "Old description",
-            Status = "Draft"
-        };
-
-        _fixture.FakeInvoiceRepository.GetByIdAsync(invoiceId)
-            .Returns(existingInvoice);
-
-        _fixture.FakeInvoiceRepository.UpdateAsync(Arg.Any<Invoice>())
-            .Returns(Task.CompletedTask);
-
-        var patchDto = new InvoicePatchDtoBuilder()
-            .WithDescription("New description")
-            .Build();
-
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchDto);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var content = await response.ValidateContent<InvoiceDto>();
-        content.Id.Should().Be(invoiceId);
-        content.Amount.Should().Be(200.00m);
-        content.Description.Should().Be("New description");
-
-        await _fixture.FakeInvoiceRepository.Received(1).UpdateAsync(Arg.Is<Invoice>(i =>
-            i.Id == invoiceId &&
-            i.Description == "New description"));
-    }
-
-    [Fact]
-    public async Task PatchInvoice_WithEmptyBody_ReturnsOkWithNoChanges()
-    {
-        // Arrange
-        var invoiceId = Guid.NewGuid();
-        var existingInvoice = new Invoice
-        {
-            Id = invoiceId,
-            InvoiceNumber = "INV-004",
-            Amount = 300.00m,
-            Description = "Unchanged",
-            Status = "Draft"
-        };
-
-        _fixture.FakeInvoiceRepository.GetByIdAsync(invoiceId)
-            .Returns(existingInvoice);
-
-        _fixture.FakeInvoiceRepository.UpdateAsync(Arg.Any<Invoice>())
-            .Returns(Task.CompletedTask);
-
-        var patchDto = new InvoicePatchDtoBuilder().Build();
-
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchDto);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var content = await response.ValidateContent<InvoiceDto>();
-        content.Id.Should().Be(invoiceId);
-        content.Amount.Should().Be(300.00m);
-        content.Description.Should().Be("Unchanged");
-        content.Status.Should().Be("Draft");
-
-        await _fixture.FakeInvoiceRepository.Received(1).UpdateAsync(Arg.Any<Invoice>());
+        var updatedInvoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
+        Assert.NotNull(updatedInvoice);
+        Assert.Equal("Updated description", updatedInvoice.Description);
     }
 
     [Fact]
     public async Task PatchInvoice_WithNonExistentId_ReturnsNotFound()
     {
         // Arrange
-        var invoiceId = Guid.NewGuid();
-
-        _fixture.FakeInvoiceRepository.GetByIdAsync(invoiceId)
-            .Returns((Invoice?)null);
-
-        var patchDto = new InvoicePatchDtoBuilder()
-            .WithAmount(100.00m)
-            .Build();
+        var nonExistentId = Guid.NewGuid();
+        var patchPayload = new
+        {
+            Description = "Updated description"
+        };
 
         // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchDto);
+        var response = await _client.PatchAsJsonAsync($"/api/invoices/{nonExistentId}", patchPayload);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-
-        await _fixture.FakeInvoiceRepository.DidNotReceive().UpdateAsync(Arg.Any<Invoice>());
-    }
-}
-```
-
-### InvoicePatchDtoBuilder
-
-```csharp
-namespace Api.Tests.Builders;
-
-public class InvoicePatchDtoBuilder
-{
-    private decimal? _amount;
-    private string? _description;
-    private string? _status;
-
-    public InvoicePatchDtoBuilder WithAmount(decimal amount)
-    {
-        _amount = amount;
-        return this;
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    public InvoicePatchDtoBuilder WithDescription(string description)
+    [Fact]
+    public async Task PatchInvoice_WithInvalidPayload_ReturnsBadRequest()
     {
-        _description = description;
-        return this;
-    }
-
-    public InvoicePatchDtoBuilder WithStatus(string status)
-    {
-        _status = status;
-        return this;
-    }
-
-    public InvoicePatchDto Build()
-    {
-        return new InvoicePatchDto
+        // Arrange
+        var invoiceId = await CreateTestInvoice();
+        var invalidPayload = new
         {
-            Amount = _amount,
-            Description = _description,
-            Status = _status
+            Amount = -100 // Negative amount should be invalid
         };
+
+        // Act
+        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", invalidPayload);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
-}
-```
 
-### ValidateContent Extension Method
-
-```csharp
-using System.Net.Http.Json;
-using FluentAssertions;
-
-namespace Api.Tests.Extensions;
-
-public static class HttpResponseMessageExtensions
-{
-    public static async Task<T> ValidateContent<T>(this HttpResponseMessage response)
+    [Fact]
+    public async Task PatchInvoice_WithEmptyBody_ReturnsBadRequest()
     {
-        response.IsSuccessStatusCode.Should().BeTrue(
-            $"Expected success status code but got {response.StatusCode}");
+        // Arrange
+        var invoiceId = await CreateTestInvoice();
 
-        var content = await response.Content.ReadFromJsonAsync<T>();
-        content.Should().NotBeNull();
+        // Act
+        var response = await _client.PatchAsJsonAsync<object?>($"/api/invoices/{invoiceId}", null);
 
-        return content!;
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
-}
-```
 
-### ApiFixture
-
-```csharp
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using NSubstitute;
-
-namespace Api.Tests.UnitIntegration;
-
-public class ApiFixture : WebApplicationFactory<Program>
-{
-    public IInvoiceRepository FakeInvoiceRepository { get; } = Substitute.For<IInvoiceRepository>();
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    [Fact]
+    public async Task PatchInvoice_UpdatesOnlyProvidedFields()
     {
-        builder.ConfigureServices(services =>
+        // Arrange
+        var invoiceId = await CreateTestInvoice();
+        var originalResponse = await _client.GetFromJsonAsync<InvoiceResponse>($"/api/invoices/{invoiceId}");
+
+        var patchPayload = new
         {
-            services.AddSingleton(FakeInvoiceRepository);
-        });
+            Description = "Only this field changes"
+        };
+
+        // Act
+        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchPayload);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var updatedInvoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
+        Assert.NotNull(updatedInvoice);
+        Assert.Equal("Only this field changes", updatedInvoice.Description);
+        Assert.Equal(originalResponse!.Amount, updatedInvoice.Amount); // Unchanged field preserved
     }
+
+    [Fact]
+    public async Task PatchInvoice_WithInvalidId_ReturnsBadRequest()
+    {
+        // Arrange
+        var patchPayload = new
+        {
+            Description = "Updated"
+        };
+
+        // Act
+        var response = await _client.PatchAsJsonAsync("/api/invoices/not-a-guid", patchPayload);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PatchInvoice_UpdateStatus_ReturnsOk()
+    {
+        // Arrange
+        var invoiceId = await CreateTestInvoice();
+        var patchPayload = new
+        {
+            Status = "Paid"
+        };
+
+        // Act
+        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchPayload);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var updatedInvoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
+        Assert.NotNull(updatedInvoice);
+        Assert.Equal("Paid", updatedInvoice.Status);
+    }
+
+    private async Task<Guid> CreateTestInvoice()
+    {
+        var newInvoice = new
+        {
+            InvoiceNumber = $"INV-{Guid.NewGuid():N}",
+            Description = "Test invoice",
+            Amount = 250.00m,
+            DueDate = DateTime.UtcNow.AddDays(30),
+            Status = "Draft"
+        };
+
+        var response = await _client.PostAsJsonAsync("/api/invoices", newInvoice);
+        response.EnsureSuccessStatusCode();
+
+        var created = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
+        return created!.Id;
+    }
+}
+
+public class InvoiceResponse
+{
+    public Guid Id { get; set; }
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public DateTime DueDate { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
 ```

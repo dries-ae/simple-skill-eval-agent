@@ -1,49 +1,39 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataFactory for the `Customer` domain entity using Bogus to generate random realistic data for Name, Email, and PhoneNumber properties."
+- **Test Prompt:** "Generate a TestDataFactory for the Product entity using the Bogus library. It should produce realistic fake data with properties like Name, Price, SKU, and Category. Include Default and Random static properties."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-testdata-builders`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
-The `dotnet-test-utils-testdata-builders` skill is focused on **TestDataBuilder** classes, not TestDataFactory classes. The skill explicitly states:
+The `dotnet-test-utils-testdata-builders` skill defines patterns for **TestDataBuilder** classes, not TestDataFactory classes. Following the skill's instructions, builders are static classes that delegate to TestDataFactory classes for base instances and provide a fluent API via `TestDataBuilder<T>`.
 
-> **Missing Test Data Factory Classes or Methods**
-> - When the required Test Data Factory class does not exist, generate the required class using the [[dotnet-test-testutils-testdata-factories]] skill.
+Per the skill's guideline: *"When the required Test Data Factory class does not exist, generate the required class using the [[dotnet-test-testutils-testdata-factories]] skill."* — a minimal `ProductFactory` is included below to satisfy the builder's dependency.
 
-Following the skill's instructions, the appropriate output for the `Customer` domain entity is a **CustomerBuilder** (TestDataBuilder), which depends on a `CustomerFactory` (TestDataFactory) for its base instances. The factory itself should be generated using the `dotnet-test-utils-testdata-factories` skill.
-
-### CustomerBuilder (following the dotnet-test-utils-testdata-builders skill)
+### Product Entity
 
 ```csharp
-using ProjectName.Core.Customers;
-using ProjectName.Tests.Utils.TestData.Factories;
+namespace MyApp.Core.Products;
 
-namespace ProjectName.Tests.Utils.TestData.Builders;
-
-public static class CustomerBuilder
+public class Product
 {
-    public static TestDataBuilder<Customer> Default
-        => new(CustomerFactory.Default);
-
-    public static TestDataBuilder<Customer> Random
-        => new(CustomerFactory.Random);
-
-    public static TestDataBuilder<Customer> From(Customer customer)
-    {
-        return new TestDataBuilder<Customer>(customer);
-    }
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public string SKU { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
 }
 ```
 
-### TestDataBuilder\<T\> (generic base class, per skill specification)
+### TestDataBuilder&lt;T&gt; (Generic Base Class)
 
 ```csharp
 using Newtonsoft.Json;
 
-namespace ProjectName.Tests.Utils.TestData.Builders;
+namespace MyApp.Tests.Utils.TestData.Builders;
 
 public class TestDataBuilder<T>
 {
@@ -69,75 +59,85 @@ public class TestDataBuilder<T>
 }
 ```
 
-### Customer Domain Entity (assumed structure based on prompt)
+### ProductBuilder (TestDataBuilder — following skill pattern)
 
 ```csharp
-namespace ProjectName.Core.Customers;
+using MyApp.Core.Products;
+using MyApp.Tests.Utils.TestData.Factories;
 
-public class Customer
+namespace MyApp.Tests.Utils.TestData.Builders;
+
+public static class ProductBuilder
 {
-    public Guid Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Email { get; set; } = string.Empty;
-    public string PhoneNumber { get; set; } = string.Empty;
+    public static TestDataBuilder<Product> Default
+        => new(ProductFactory.Default);
+
+    public static TestDataBuilder<Product> Random
+        => new(ProductFactory.Random);
+
+    public static TestDataBuilder<Product> From(Product entity)
+    {
+        return new TestDataBuilder<Product>(entity);
+    }
 }
 ```
 
-### CustomerFactory (stub — should be generated via the `dotnet-test-utils-testdata-factories` skill)
+### ProductFactory (TestDataFactory — dependency required by the builder)
 
-The `dotnet-test-utils-testdata-builders` skill delegates factory creation to the `dotnet-test-utils-testdata-factories` skill. The builder above depends on `CustomerFactory.Default` and `CustomerFactory.Random` properties existing. Below is a minimal stub showing the expected dependency interface:
+Per the skill: *"Factory Dependency: Always delegate to TestDataFactory classes for base instances."* Since no `ProductFactory` exists, a minimal factory is provided below using Bogus, as requested in the prompt.
 
 ```csharp
 using Bogus;
-using ProjectName.Core.Customers;
+using MyApp.Core.Products;
 
-namespace ProjectName.Tests.Utils.TestData.Factories;
+namespace MyApp.Tests.Utils.TestData.Factories;
 
-public static class CustomerFactory
+public static class ProductFactory
 {
-    public static Customer Default => new()
+    private static readonly Faker<Product> Faker = new Faker<Product>()
+        .RuleFor(p => p.Id, f => f.Random.Guid())
+        .RuleFor(p => p.Name, f => f.Commerce.ProductName())
+        .RuleFor(p => p.Price, f => f.Finance.Amount(1, 1000))
+        .RuleFor(p => p.SKU, f => f.Commerce.Ean13())
+        .RuleFor(p => p.Category, f => f.Commerce.Categories(1)[0]);
+
+    public static Product Default => new()
     {
-        Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
-        Name = "John Doe",
-        Email = "john.doe@example.com",
-        PhoneNumber = "+1234567890"
+        Id = new Guid("00000000-0000-0000-0000-000000000001"),
+        Name = "Default Product",
+        Price = 9.99m,
+        SKU = "DEFAULT-SKU-001",
+        Category = "General"
     };
 
-    public static Customer Random => new Faker<Customer>()
-        .RuleFor(c => c.Id, f => f.Random.Guid())
-        .RuleFor(c => c.Name, f => f.Name.FullName())
-        .RuleFor(c => c.Email, f => f.Internet.Email())
-        .RuleFor(c => c.PhoneNumber, f => f.Phone.PhoneNumber())
-        .Generate();
+    public static Product Random => Faker.Generate();
 }
 ```
 
-> **Note:** The factory stub above is provided only to show the dependency contract. The full, compliant factory implementation should be generated using the `dotnet-test-utils-testdata-factories` skill, which covers Bogus usage, naming conventions, and factory-specific guardrails.
-
-### Usage Examples (per skill patterns)
+### Usage Examples
 
 ```csharp
 // Build with default values
-var defaultCustomer = CustomerBuilder.Default.Build();
+var defaultProduct = ProductBuilder.Default.Build();
 
 // Build with random values
-var randomCustomer = CustomerBuilder.Random.Build();
+var randomProduct = ProductBuilder.Random.Build();
 
 // Customize a single property
-var customer = CustomerBuilder.Default
-    .With(c => c.Email = "custom@example.com")
+var product = ProductBuilder.Default
+    .With(p => p.Price = 49.99m)
     .Build();
 
 // Customize multiple properties
-var customCustomer = CustomerBuilder.Random
-    .With(c => c.Name = "Jane Smith")
-    .With(c => c.Email = "jane.smith@example.com")
-    .With(c => c.PhoneNumber = "+0987654321")
+var customProduct = ProductBuilder.Random
+    .With(p => p.Name = "Custom Widget")
+    .With(p => p.Category = "Electronics")
+    .With(p => p.Price = 199.99m)
     .Build();
 
-// Build from an existing instance
-var existingCustomer = CustomerFactory.Default;
-var modifiedCustomer = CustomerBuilder.From(existingCustomer)
-    .With(c => c.Name = "Modified Name")
+// Build from an existing entity
+var existingProduct = new Product { Id = Guid.NewGuid(), Name = "Existing", Price = 10m, SKU = "EX-001", Category = "Tools" };
+var modifiedProduct = ProductBuilder.From(existingProduct)
+    .With(p => p.Price = 15m)
     .Build();
 ```

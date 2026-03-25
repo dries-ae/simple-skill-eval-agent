@@ -1,59 +1,46 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Generate a factory class for the `Appointment` entity in the test utils project. The entity has Id (Guid), PatientId (Guid), DoctorId (Guid), ScheduledAt (DateTime), Notes (string), IsCancelled (bool), and Tags (List<string>). I need a Default, an Admin variant for doctor appointments, and a Random property."
+- **Test Prompt:** "I need a Bogus-based factory for generating test data for an `Order` domain object. Properties are Id (Guid), CustomerId (Guid), OrderDate (DateTime), TotalAmount (decimal), Status (OrderStatus enum), and Items (List<string>). Keep it simple — just Default and Random."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-utils-testdata-factories`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-utils-testdata-factories`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
 ```csharp
 using Bogus;
-using TodoApi.Core.Appointments;
+using TodoApi.Core.Orders;
 
 namespace TodoApi.Tests.Utils.TestData.Factories;
 
-public static class AppointmentFactory
+public static class OrderFactory
 {
-    private static readonly Faker<Appointment> Generator = new Faker<Appointment>()
+    private static readonly Faker<Order> Generator = new Faker<Order>()
         .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
-        .RuleFor(x => x.PatientId, faker => faker.Database.Random.Uuid())
-        .RuleFor(x => x.DoctorId, faker => faker.Database.Random.Uuid())
-        .RuleFor(x => x.ScheduledAt, faker =>
+        .RuleFor(x => x.CustomerId, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.OrderDate, faker =>
         {
-            var dt = faker.Date.Future();
+            var dt = faker.Date.Recent();
             return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
         })
-        .RuleFor(x => x.Notes, faker => faker.Lorem.Paragraph())
-        .RuleFor(x => x.IsCancelled, faker => faker.Random.Bool())
-        .RuleFor(x => x.Tags, faker => faker.Make(3, () => faker.Lorem.Word()));
+        .RuleFor(x => x.TotalAmount, faker => faker.Random.Decimal(1, 1000))
+        .RuleFor(x => x.Status, faker => faker.PickRandom<OrderStatus>())
+        .RuleFor(x => x.Items, faker => faker.Make(3, () => faker.Lorem.Word()));
 
-    public static Appointment Default
+    public static Order Default
         => new()
         {
-            Id = new Guid("55555555-eeee-eeee-eeee-555555555555"),
-            PatientId = new Guid("66666666-ffff-ffff-ffff-666666666666"),
-            DoctorId = new Guid("77777777-aaaa-aaaa-aaaa-777777777777"),
-            ScheduledAt = new DateTime(),
-            Notes = "Default Notes",
-            IsCancelled = false,
-            Tags = []
+            Id = new Guid("11111111-aaaa-aaaa-aaaa-111111111111"),
+            CustomerId = new Guid("22222222-bbbb-bbbb-bbbb-222222222222"),
+            OrderDate = new DateTime(),
+            TotalAmount = 99.99m,
+            Status = OrderStatus.Pending,
+            Items = []
         };
 
-    public static Appointment Admin
-        => new()
-        {
-            Id = new Guid("88888888-bbbb-bbbb-bbbb-888888888888"),
-            PatientId = new Guid("99999999-cccc-cccc-cccc-999999999999"),
-            DoctorId = new Guid("00000000-dddd-dddd-dddd-000000000000"),
-            ScheduledAt = new DateTime(),
-            Notes = "Default Admin Notes",
-            IsCancelled = false,
-            Tags = []
-        };
-
-    public static Appointment Random
+    public static Order Random
         => Generator.Generate();
 }
 ```

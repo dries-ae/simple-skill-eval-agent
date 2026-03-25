@@ -1,65 +1,90 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a validation extension class for a Customer entity that can validate a Customer against another Customer, a CustomerCreateDto, and a CustomerPatchDto. The Customer has an Id (Guid) and a CreatedAt (DateTime) that are generated server-side."
+- **Test Prompt:** "Create a validation extension method class for our `Invoice` entity. It should validate an Invoice against another Invoice, against an InvoiceCreateDto (checking that Id is generated and CreationDate is recent), and against an InvoicePatchDto. We're using FluentAssertions in the project and the test utils namespace is BillingApi.Tests.Utils.Validation."
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** 2026-03-24
 
 ## Generated Output
 
 ```csharp
-public static class CustomerValidationExtensions
+using FluentAssertions;
+
+namespace BillingApi.Tests.Utils.Validation;
+
+public static class InvoiceValidationExtensions
 {
-    public static void ShouldBeEquivalentTo(this Customer actual, Customer expected)
+    /// <summary>
+    /// Validates that the actual Invoice matches the expected Invoice.
+    /// </summary>
+    public static void ShouldMatchInvoice(this Invoice actual, Invoice expected)
     {
         actual.Should().NotBeNull();
         expected.Should().NotBeNull();
 
         actual.Id.Should().Be(expected.Id);
-        actual.FirstName.Should().Be(expected.FirstName);
-        actual.LastName.Should().Be(expected.LastName);
-        actual.Email.Should().Be(expected.Email);
-        actual.PhoneNumber.Should().Be(expected.PhoneNumber);
-        actual.CreatedAt.Should().Be(expected.CreatedAt);
+        actual.InvoiceNumber.Should().Be(expected.InvoiceNumber);
+        actual.CustomerId.Should().Be(expected.CustomerId);
+        actual.Amount.Should().Be(expected.Amount);
+        actual.Currency.Should().Be(expected.Currency);
+        actual.Description.Should().Be(expected.Description);
+        actual.CreationDate.Should().Be(expected.CreationDate);
+        actual.DueDate.Should().Be(expected.DueDate);
+        actual.Status.Should().Be(expected.Status);
     }
 
-    public static void ShouldBeEquivalentTo(this Customer actual, CustomerCreateDto expected)
+    /// <summary>
+    /// Validates that the actual Invoice was correctly created from the given InvoiceCreateDto.
+    /// Checks that the Id was generated (not empty) and that CreationDate is recent.
+    /// </summary>
+    public static void ShouldMatchInvoiceCreateDto(this Invoice actual, InvoiceCreateDto expected)
     {
         actual.Should().NotBeNull();
         expected.Should().NotBeNull();
 
-        // Id is server-generated, so we only verify it's set
-        actual.Id.Should().NotBeEmpty();
+        actual.Id.Should().NotBeEmpty("because the Id should be generated upon creation");
+        actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5),
+            "because the CreationDate should be set to approximately now upon creation");
 
-        actual.FirstName.Should().Be(expected.FirstName);
-        actual.LastName.Should().Be(expected.LastName);
-        actual.Email.Should().Be(expected.Email);
-        actual.PhoneNumber.Should().Be(expected.PhoneNumber);
-
-        // CreatedAt is server-generated, so we only verify it's set
-        actual.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        actual.InvoiceNumber.Should().Be(expected.InvoiceNumber);
+        actual.CustomerId.Should().Be(expected.CustomerId);
+        actual.Amount.Should().Be(expected.Amount);
+        actual.Currency.Should().Be(expected.Currency);
+        actual.Description.Should().Be(expected.Description);
+        actual.DueDate.Should().Be(expected.DueDate);
     }
 
-    public static void ShouldBeEquivalentTo(this Customer actual, CustomerPatchDto expected)
+    /// <summary>
+    /// Validates that the actual Invoice was correctly patched using the given InvoicePatchDto.
+    /// Only non-null properties on the patch DTO are validated.
+    /// </summary>
+    public static void ShouldMatchInvoicePatchDto(this Invoice actual, InvoicePatchDto expected)
     {
         actual.Should().NotBeNull();
         expected.Should().NotBeNull();
 
-        // Id is not part of the patch DTO, so we only verify it's still set
-        actual.Id.Should().NotBeEmpty();
+        if (expected.InvoiceNumber is not null)
+            actual.InvoiceNumber.Should().Be(expected.InvoiceNumber);
 
-        if (expected.FirstName is not null)
-            actual.FirstName.Should().Be(expected.FirstName);
+        if (expected.CustomerId is not null)
+            actual.CustomerId.Should().Be(expected.CustomerId);
 
-        if (expected.LastName is not null)
-            actual.LastName.Should().Be(expected.LastName);
+        if (expected.Amount is not null)
+            actual.Amount.Should().Be(expected.Amount.Value);
 
-        if (expected.Email is not null)
-            actual.Email.Should().Be(expected.Email);
+        if (expected.Currency is not null)
+            actual.Currency.Should().Be(expected.Currency);
 
-        if (expected.PhoneNumber is not null)
-            actual.PhoneNumber.Should().Be(expected.PhoneNumber);
+        if (expected.Description is not null)
+            actual.Description.Should().Be(expected.Description);
+
+        if (expected.DueDate is not null)
+            actual.DueDate.Should().Be(expected.DueDate.Value);
+
+        if (expected.Status is not null)
+            actual.Status.Should().Be(expected.Status.Value);
     }
 }
 ```

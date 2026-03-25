@@ -1,10 +1,11 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I need unit integration tests for the PATCH /api/invoices/{id} endpoint. The InvoicePatchDto has optional fields. Use InvoicePatchDtoBuilder for the request body and validate the response with ValidateContent. Also verify that the FakeInvoiceRepository received the update call."
+- **Test Prompt:** "Add unit integration tests for the Invoice PATCH endpoint."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-unit-integration`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-unit-integration`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
@@ -43,7 +44,7 @@ public class Invoice_Patch
             .Given(InvoiceBuilder.Random.Build());
 
         _requestHelper = new RequestHelper(_output, _fixture.HttpClient, "/api/invoices/");
-        _requestHelper.AuthorizeHttpClient(_givenInvoice.Id, UserRole.User.ToString());
+        _requestHelper.AuthorizeHttpClient(_givenInvoice.OwnerId, UserRole.User.ToString());
     }
 
     [Fact]
@@ -53,36 +54,21 @@ public class Invoice_Patch
         var request = InvoicePatchDtoBuilder.Random.Build();
 
         // Act
-        var response = await _requestHelper.PatchAsync<InvoiceDto>(_givenInvoice.Id, request, HttpStatusCode.OK);
+        var response = await _requestHelper.PatchAsync<InvoiceDto>(request, _givenInvoice.Id, HttpStatusCode.OK);
 
         // Assert
-        response.ValidateContent(_givenInvoice, request);
+        var updatedInvoice = _fixture.FakeInvoiceRepository.Get(response.Id);
 
+        _fixture.FakeInvoiceRepository.Substitute
+            .Received(1).Get(_givenInvoice.Id);
         _fixture.FakeInvoiceRepository.Substitute
             .Received(1).Update(Arg.Is<Invoice>(x => x.ValidateContent(request)));
 
-        var updatedInvoice = _fixture.FakeInvoiceRepository.Get(response.Id);
-        updatedInvoice.ValidateContent(request);
+        response.Should().BeEquivalentTo(updatedInvoice);
     }
 
     [Fact]
-    public async Task Patch_Invoice_WithoutOptionalFields_UpdatesInvoice()
-    {
-        // Arrange
-        var request = new {};
-
-        // Act
-        var response = await _requestHelper.PatchAsync<InvoiceDto>(_givenInvoice.Id, request, HttpStatusCode.OK);
-
-        // Assert
-        response.ValidateContent(_givenInvoice);
-
-        _fixture.FakeInvoiceRepository.Substitute
-            .Received(1).Update(Arg.Any<Invoice>());
-    }
-
-    [Fact]
-    public async Task Patch_Invoice_WithPartialFields_UpdatesOnlyProvidedFields()
+    public async Task Patch_Invoice_WithPartialUpdate_UpdatesOnlyProvidedFields()
     {
         // Arrange
         var request = InvoicePatchDtoBuilder.Random
@@ -90,13 +76,15 @@ public class Invoice_Patch
             .Build();
 
         // Act
-        var response = await _requestHelper.PatchAsync<InvoiceDto>(_givenInvoice.Id, request, HttpStatusCode.OK);
+        var response = await _requestHelper.PatchAsync<InvoiceDto>(request, _givenInvoice.Id, HttpStatusCode.OK);
 
         // Assert
-        response.ValidateContent(_givenInvoice, request);
+        var updatedInvoice = _fixture.FakeInvoiceRepository.Get(response.Id);
 
         _fixture.FakeInvoiceRepository.Substitute
             .Received(1).Update(Arg.Is<Invoice>(x => x.ValidateContent(request)));
+
+        response.Should().BeEquivalentTo(updatedInvoice);
     }
 
     [Fact]
@@ -111,15 +99,33 @@ public class Invoice_Patch
             .ReturnsNull();
 
         // Act
-        var response = await _requestHelper.PatchAsync<ProblemDetails>(unknownId, request, HttpStatusCode.NotFound);
+        var response = await _requestHelper.PatchAsync<ProblemDetails>(request, unknownId, HttpStatusCode.NotFound);
 
         // Assert
+        _fixture.FakeInvoiceRepository.Substitute
+            .Received(1).Get(unknownId);
         _fixture.FakeInvoiceRepository.Substitute
             .DidNotReceive().Update(Arg.Any<Invoice>());
 
         response.ValidateNotFound(
             "No resource found with provided GUID",
             $"PATCH /api/invoices/{unknownId}");
+    }
+
+    [Fact]
+    public async Task Patch_Invoice_WithoutRequiredProperties_ReturnsBadRequest()
+    {
+        // Arrange
+        var request = new {};
+
+        // Act
+        var response = await _requestHelper.PatchAsync<ValidationProblemDetails>(request, _givenInvoice.Id, HttpStatusCode.BadRequest);
+
+        // Assert
+        _fixture.FakeInvoiceRepository.Substitute
+            .DidNotReceive().Update(Arg.Any<Invoice>());
+
+        response.ValidateContains("Amount", "The Amount field is required.");
     }
 
     [Fact]
@@ -131,13 +137,15 @@ public class Invoice_Patch
             .Build();
 
         // Act
-        var response = await _requestHelper.PatchAsync<ValidationProblemDetails>(_givenInvoice.Id, request, HttpStatusCode.BadRequest);
+        var response = await _requestHelper.PatchAsync<ValidationProblemDetails>(request, _givenInvoice.Id, HttpStatusCode.BadRequest);
 
         // Assert
         _fixture.FakeInvoiceRepository.Substitute
+            .Received(1).Get(_givenInvoice.Id);
+        _fixture.FakeInvoiceRepository.Substitute
             .DidNotReceive().Update(Arg.Any<Invoice>());
 
-        response.ValidateContains("Amount", "The field Amount must be a positive number.");
+        response.ValidateBadRequest("Invalid data - Amount must be a positive value");
     }
 
     [Fact]
@@ -151,7 +159,7 @@ public class Invoice_Patch
             .Throws(new Exception("Database error"));
 
         // Act
-        await _requestHelper.PatchAsync(_givenInvoice.Id, request, HttpStatusCode.InternalServerError);
+        await _requestHelper.PatchAsync(request, _givenInvoice.Id, HttpStatusCode.InternalServerError);
     }
 
     [Fact]
@@ -162,7 +170,7 @@ public class Invoice_Patch
         var request = InvoicePatchDtoBuilder.Random.Build();
 
         // Act
-        await _requestHelper.PatchAsync(_givenInvoice.Id, request, HttpStatusCode.Unauthorized);
+        await _requestHelper.PatchAsync(request, _givenInvoice.Id, HttpStatusCode.Unauthorized);
 
         // Assert
         _fixture.FakeInvoiceRepository.Substitute
@@ -180,9 +188,11 @@ public class Invoice_Patch
         var request = InvoicePatchDtoBuilder.Random.Build();
 
         // Act
-        var response = await _requestHelper.PatchAsync<ProblemDetails>(_givenInvoice.Id, request, HttpStatusCode.Forbidden);
+        var response = await _requestHelper.PatchAsync<ProblemDetails>(request, _givenInvoice.Id, HttpStatusCode.Forbidden);
 
         // Assert
+        _fixture.FakeInvoiceRepository.Substitute
+            .Received(1).Get(_givenInvoice.Id);
         _fixture.FakeInvoiceRepository.Substitute
             .DidNotReceive().Update(Arg.Any<Invoice>());
 

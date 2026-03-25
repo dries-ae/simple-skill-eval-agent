@@ -1,38 +1,36 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a FakeInvoiceRepository class for the IInvoiceRepository port. It should use NSubstitute, have an Initialise method to reset state, a Given method to seed data, and a Get method to retrieve entities from the in-memory collection."
+- **Test Prompt:** "Create a FakeInvoiceRepository class for the Invoice entity. The repository interface IInvoiceRepository has methods GetById, GetAll, Create, Update, and Delete. The Fake should use NSubstitute and support Given/Get/Initialise methods."
 - **Mode:** Without Skill
-- **Skill:** `N/A`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `N/A`
+- **Generated at:** March 24, 2026
 
 ## Generated Output
 
-### IInvoiceRepository.cs (Port Interface)
+### IInvoiceRepository.cs
 
 ```csharp
-namespace MyApp.Application.Ports;
-
 public interface IInvoiceRepository
 {
-    Task<Invoice?> GetByIdAsync(Guid id);
-    Task<IReadOnlyList<Invoice>> GetAllAsync();
-    Task SaveAsync(Invoice invoice);
-    Task DeleteAsync(Guid id);
+    Task<Invoice?> GetById(Guid id);
+    Task<IEnumerable<Invoice>> GetAll();
+    Task Create(Invoice invoice);
+    Task Update(Invoice invoice);
+    Task Delete(Guid id);
 }
 ```
 
-### Invoice.cs (Domain Entity)
+### Invoice.cs
 
 ```csharp
-namespace MyApp.Domain;
-
 public class Invoice
 {
     public Guid Id { get; set; }
     public string InvoiceNumber { get; set; } = string.Empty;
+    public DateTime InvoiceDate { get; set; }
     public decimal Amount { get; set; }
-    public DateTime CreatedAt { get; set; }
     public string CustomerName { get; set; } = string.Empty;
 }
 ```
@@ -40,158 +38,195 @@ public class Invoice
 ### FakeInvoiceRepository.cs
 
 ```csharp
-using MyApp.Application.Ports;
-using MyApp.Domain;
 using NSubstitute;
-
-namespace MyApp.Tests.TestDoubles;
 
 public class FakeInvoiceRepository
 {
-    private readonly List<Invoice> _invoices = new();
+    public IInvoiceRepository Mock { get; }
 
-    public IInvoiceRepository Instance { get; }
+    private readonly List<Invoice> _invoices = new();
 
     public FakeInvoiceRepository()
     {
-        Instance = Substitute.For<IInvoiceRepository>();
-        SetupSubstitute();
-    }
+        Mock = Substitute.For<IInvoiceRepository>();
 
-    public void Initialise()
-    {
-        _invoices.Clear();
-        SetupSubstitute();
-    }
-
-    public void Given(params Invoice[] invoices)
-    {
-        _invoices.AddRange(invoices);
-    }
-
-    public Invoice? Get(Guid id)
-    {
-        return _invoices.FirstOrDefault(i => i.Id == id);
-    }
-
-    public IReadOnlyList<Invoice> GetAll()
-    {
-        return _invoices.AsReadOnly();
-    }
-
-    private void SetupSubstitute()
-    {
-        Instance.GetByIdAsync(Arg.Any<Guid>())
+        Mock.GetById(Arg.Any<Guid>())
             .Returns(callInfo =>
             {
                 var id = callInfo.Arg<Guid>();
                 return _invoices.FirstOrDefault(i => i.Id == id);
             });
 
-        Instance.GetAllAsync()
-            .Returns(callInfo => _invoices.AsReadOnly());
+        Mock.GetAll()
+            .Returns(callInfo => _invoices.AsEnumerable());
 
-        Instance.SaveAsync(Arg.Any<Invoice>())
+        Mock.Create(Arg.Any<Invoice>())
             .Returns(callInfo =>
             {
                 var invoice = callInfo.Arg<Invoice>();
-                var existing = _invoices.FindIndex(i => i.Id == invoice.Id);
-                if (existing >= 0)
+                _invoices.Add(invoice);
+                return Task.CompletedTask;
+            });
+
+        Mock.Update(Arg.Any<Invoice>())
+            .Returns(callInfo =>
+            {
+                var invoice = callInfo.Arg<Invoice>();
+                var existing = _invoices.FirstOrDefault(i => i.Id == invoice.Id);
+                if (existing != null)
                 {
-                    _invoices[existing] = invoice;
-                }
-                else
-                {
+                    _invoices.Remove(existing);
                     _invoices.Add(invoice);
                 }
                 return Task.CompletedTask;
             });
 
-        Instance.DeleteAsync(Arg.Any<Guid>())
+        Mock.Delete(Arg.Any<Guid>())
             .Returns(callInfo =>
             {
                 var id = callInfo.Arg<Guid>();
-                _invoices.RemoveAll(i => i.Id == id);
+                var existing = _invoices.FirstOrDefault(i => i.Id == id);
+                if (existing != null)
+                {
+                    _invoices.Remove(existing);
+                }
                 return Task.CompletedTask;
             });
+    }
+
+    /// <summary>
+    /// Initialises the fake repository with a predefined set of invoices.
+    /// </summary>
+    public void Initialise(params Invoice[] invoices)
+    {
+        _invoices.Clear();
+        _invoices.AddRange(invoices);
+    }
+
+    /// <summary>
+    /// Initialises the fake repository with a collection of invoices.
+    /// </summary>
+    public void Initialise(IEnumerable<Invoice> invoices)
+    {
+        _invoices.Clear();
+        _invoices.AddRange(invoices);
+    }
+
+    /// <summary>
+    /// Configures GetById to return a specific invoice for a given id.
+    /// </summary>
+    public void GivenGetByIdReturns(Guid id, Invoice? invoice)
+    {
+        Mock.GetById(id).Returns(invoice);
+    }
+
+    /// <summary>
+    /// Configures GetAll to return a specific collection of invoices.
+    /// </summary>
+    public void GivenGetAllReturns(IEnumerable<Invoice> invoices)
+    {
+        Mock.GetAll().Returns(invoices);
+    }
+
+    /// <summary>
+    /// Configures Create to throw an exception.
+    /// </summary>
+    public void GivenCreateThrows(Exception exception)
+    {
+        Mock.Create(Arg.Any<Invoice>()).Returns<Task>(_ => throw exception);
+    }
+
+    /// <summary>
+    /// Configures Update to throw an exception.
+    /// </summary>
+    public void GivenUpdateThrows(Exception exception)
+    {
+        Mock.Update(Arg.Any<Invoice>()).Returns<Task>(_ => throw exception);
+    }
+
+    /// <summary>
+    /// Configures Delete to throw an exception.
+    /// </summary>
+    public void GivenDeleteThrows(Exception exception)
+    {
+        Mock.Delete(Arg.Any<Guid>()).Returns<Task>(_ => throw exception);
+    }
+
+    /// <summary>
+    /// Gets all invoices currently stored in the fake repository.
+    /// </summary>
+    public IReadOnlyList<Invoice> GetStoredInvoices()
+    {
+        return _invoices.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Gets a specific invoice by id from the internal store.
+    /// </summary>
+    public Invoice? GetStoredInvoice(Guid id)
+    {
+        return _invoices.FirstOrDefault(i => i.Id == id);
     }
 }
 ```
 
-### Example Usage in a Test
+### Usage Example
 
 ```csharp
-using MyApp.Tests.TestDoubles;
-using Xunit;
-
-namespace MyApp.Tests;
-
+[TestFixture]
 public class InvoiceServiceTests
 {
-    private readonly FakeInvoiceRepository _fakeInvoiceRepository;
+    private FakeInvoiceRepository _fakeInvoiceRepository;
 
-    public InvoiceServiceTests()
+    [SetUp]
+    public void SetUp()
     {
         _fakeInvoiceRepository = new FakeInvoiceRepository();
     }
 
-    [Fact]
-    public async Task GetInvoice_WhenInvoiceExists_ReturnsInvoice()
+    [Test]
+    public async Task GetById_ReturnsInvoice_WhenExists()
     {
         // Arrange
         var invoice = new Invoice
         {
             Id = Guid.NewGuid(),
             InvoiceNumber = "INV-001",
-            Amount = 150.00m,
+            InvoiceDate = DateTime.UtcNow,
+            Amount = 100.00m,
             CustomerName = "Acme Corp"
         };
 
-        _fakeInvoiceRepository.Given(invoice);
-
-        var service = new InvoiceService(_fakeInvoiceRepository.Instance);
+        _fakeInvoiceRepository.Initialise(invoice);
 
         // Act
-        var result = await service.GetByIdAsync(invoice.Id);
+        var result = await _fakeInvoiceRepository.Mock.GetById(invoice.Id);
 
         // Assert
-        Assert.NotNull(result);
-        Assert.Equal(invoice.Id, result.Id);
-        Assert.Equal("INV-001", result.InvoiceNumber);
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.InvoiceNumber, Is.EqualTo("INV-001"));
     }
 
-    [Fact]
-    public void Get_ReturnsSeededEntity()
+    [Test]
+    public async Task Create_AddsInvoiceToStore()
     {
         // Arrange
         var invoice = new Invoice
         {
             Id = Guid.NewGuid(),
             InvoiceNumber = "INV-002",
-            Amount = 250.00m
+            InvoiceDate = DateTime.UtcNow,
+            Amount = 250.00m,
+            CustomerName = "Test Customer"
         };
 
-        _fakeInvoiceRepository.Given(invoice);
-
         // Act
-        var result = _fakeInvoiceRepository.Get(invoice.Id);
+        await _fakeInvoiceRepository.Mock.Create(invoice);
 
         // Assert
-        Assert.NotNull(result);
-        Assert.Equal(invoice.Id, result.Id);
-    }
-
-    [Fact]
-    public void Initialise_ClearsAllSeededData()
-    {
-        // Arrange
-        _fakeInvoiceRepository.Given(new Invoice { Id = Guid.NewGuid() });
-
-        // Act
-        _fakeInvoiceRepository.Initialise();
-
-        // Assert
-        Assert.Empty(_fakeInvoiceRepository.GetAll());
+        var stored = _fakeInvoiceRepository.GetStoredInvoices();
+        Assert.That(stored, Has.Count.EqualTo(1));
+        Assert.That(stored[0].InvoiceNumber, Is.EqualTo("INV-002"));
     }
 }
 ```

@@ -1,10 +1,11 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a FakeInvoiceRepository class for the IInvoiceRepository port. It should use NSubstitute, have an Initialise method to reset state, a Given method to seed data, and a Get method to retrieve entities from the in-memory collection."
+- **Test Prompt:** "Create a FakeInvoiceRepository class for the Invoice entity. The repository interface IInvoiceRepository has methods GetById, GetAll, Create, Update, and Delete. The Fake should use NSubstitute and support Given/Get/Initialise methods."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-unit-integration`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-unit-integration`
+- **Generated at:** 2026-03-24
 
 ## Generated Output
 
@@ -15,71 +16,74 @@ namespace ExampleApi.Tests.Utils.TestDoubles;
 
 public class FakeInvoiceRepository
 {
-    public IInvoiceRepository Substitute { get; private set; } = default!;
+    public IInvoiceRepository Substitute { get; private set; }
 
-    private readonly List<Invoice> _invoices = [];
+    public List<Invoice> Invoices { get; private set; } = [];
 
     public FakeInvoiceRepository()
     {
-        Initialise();
+        Substitute = NSubstitute.Substitute.For<IInvoiceRepository>();
+        ConfigureDefaults();
     }
 
     public void Initialise()
     {
-        _invoices.Clear();
-        Substitute = NSubstitute.Substitute.For<IInvoiceRepository>();
-
-        Substitute
-            .Create(Arg.Any<Invoice>())
-            .Returns(callInfo =>
-            {
-                var invoice = callInfo.Arg<Invoice>();
-                _invoices.Add(invoice);
-                return invoice;
-            });
-
-        Substitute
-            .Get(Arg.Any<Guid>())
-            .Returns(callInfo =>
-            {
-                var id = callInfo.Arg<Guid>();
-                return _invoices.SingleOrDefault(x => x.Id == id);
-            });
-
-        Substitute
-            .GetAll()
-            .Returns(_ => _invoices.AsEnumerable());
-
-        Substitute
-            .Update(Arg.Any<Invoice>())
-            .Returns(callInfo =>
-            {
-                var invoice = callInfo.Arg<Invoice>();
-                var index = _invoices.FindIndex(x => x.Id == invoice.Id);
-                if (index >= 0) _invoices[index] = invoice;
-                return invoice;
-            });
-
-        Substitute
-            .Delete(Arg.Any<Guid>())
-            .Returns(callInfo =>
-            {
-                var id = callInfo.Arg<Guid>();
-                var invoice = _invoices.SingleOrDefault(x => x.Id == id);
-                if (invoice != null) _invoices.Remove(invoice);
-                return invoice != null;
-            });
+        Invoices = [];
+        Substitute.ClearReceivedCalls();
+        ConfigureDefaults();
     }
 
     public Invoice Given(Invoice invoice)
     {
-        _invoices.Add(invoice);
+        Invoices.Add(invoice);
         return invoice;
     }
 
-    public Invoice? Get(Guid id)
+    public Invoice Get(Guid id) => Invoices.Single(x => x.Id == id);
+
+    private void ConfigureDefaults()
     {
-        return _invoices.SingleOrDefault(x => x.Id == id);
+        Substitute.GetById(Arg.Any<Guid>())
+            .Returns(callInfo =>
+            {
+                var id = callInfo.Arg<Guid>();
+                return Invoices.SingleOrDefault(x => x.Id == id);
+            });
+
+        Substitute.GetAll()
+            .Returns(callInfo => Invoices.AsEnumerable());
+
+        Substitute.Create(Arg.Any<Invoice>())
+            .Returns(callInfo =>
+            {
+                var invoice = callInfo.Arg<Invoice>();
+                Invoices.Add(invoice);
+                return invoice;
+            });
+
+        Substitute.Update(Arg.Any<Invoice>())
+            .Returns(callInfo =>
+            {
+                var invoice = callInfo.Arg<Invoice>();
+                var index = Invoices.FindIndex(x => x.Id == invoice.Id);
+                if (index >= 0)
+                {
+                    Invoices[index] = invoice;
+                }
+                return invoice;
+            });
+
+        Substitute.Delete(Arg.Any<Guid>())
+            .Returns(callInfo =>
+            {
+                var id = callInfo.Arg<Guid>();
+                var invoice = Invoices.SingleOrDefault(x => x.Id == id);
+                if (invoice != null)
+                {
+                    Invoices.Remove(invoice);
+                }
+                return invoice != null;
+            });
     }
 }
 ```

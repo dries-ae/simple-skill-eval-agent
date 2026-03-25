@@ -1,44 +1,66 @@
 # Evaluation Conclusion
 
 ## Metadata
-- **Test Prompt:** "Generate a TestDataBuilder for the `ProjectSummaryDto` that aggregates data from a `Project` entity and its associated `Task[]` items. There is no ProjectFactory yet so please create that too."
+- **Test Prompt:** "Add a builder for Employee. We don't have an EmployeeFactory yet."
 - **Skill:** `dotnet-test-utils-testdata-builders`
+- **Test case type:** Positive
+
+## Skill Selection Assessment
+
+- **Skill selected in natural run:** `dotnet-test-utils-testdata-builders`
+- **Expected selection:** `dotnet-test-utils-testdata-builders` (positive)
+- **Selection result:** ✅ Correct
+- **Selection reasoning:** The prompt explicitly asks to "Add a builder for Employee," which directly maps to the builder skill's domain. The natural run correctly identified this as the entry point, noting that the mention of a missing factory is a dependency concern handled within the builder skill's instructions rather than a reason to select the factory skill instead.
 
 ## Guardrail Assessment
 
-| # | Guardrail | Category | With Skill | Without Skill | Skill Impact |
-|---|-----------|----------|------------|---------------|--------------|
-| G1 | Builders placed in `TestData/Builders` folder | Structure | ✅ Pass | ❌ Fail | Positive |
-| G2 | Namespace `{ProjectName}.Tests.Utils.TestData.Builders` | Naming | ✅ Pass | ❌ Fail | Positive |
-| G3 | Domain entity builder named `<DomainObject>Builder` | Naming | N/A | N/A | N/A |
-| G4 | DTO builder named `<DomainObject><DtoType>Builder` | Naming | ✅ Pass | ✅ Pass | None |
-| G5 | Builder class must be a static class | Structure | ✅ Pass | ❌ Fail | Positive |
-| G6 | Static properties returning `TestDataBuilder<T>` for presets | Structure | ✅ Pass | ❌ Fail | Positive |
-| G7 | Presets delegate to factory `Default`/`Random` properties | Structure | ✅ Pass | ❌ Fail | Positive |
-| G8 | Include a static `From()` method returning `TestDataBuilder<T>` | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G9 | Provide at minimum a `Default` preset as a static property | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G10 | Provide at minimum a `Random` preset as a static property | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G11 | All builders use the shared generic `TestDataBuilder<T>` class | Structure | ✅ Pass | ❌ Fail | Positive |
-| G12 | Deep copy via JSON serialization through `TestDataBuilder<T>` | Structure | ✅ Pass | ❌ Fail | Positive |
-| G13 | Single generic `With(Action<T>)` method for property modification | Structure | ✅ Pass | ❌ Fail | Positive |
-| G14 | `Build()` method returns configured instance | Required elements | ✅ Pass | ✅ Pass | None |
-| G15 | DTO `From()` accepts domain entity and maps properties to DTO | Structure | ✅ Pass | ❌ Fail | Positive |
-| G16 | Complex DTO `From()` uses `params` for related items | Structure | ✅ Pass | ❌ Fail | Positive |
-| G17 | Missing factory generated using `dotnet-test-testutils-testdata-factories` skill | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G18 | Consistent API structure matching skill templates | Code style | ✅ Pass | ❌ Fail | Positive |
-| G19 | Fluent interface via `With(Action<T>)` method chaining | Code style | ✅ Pass | ❌ Fail | Positive |
+| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
+|---|-----------|----------|---------|------------|---------------|--------------|
+| G1 | Builder classes must be placed in the `TestData/Builders` folder within the Test Utils project | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G2 | Namespace must follow the convention `{ProjectName}.Tests.Utils.TestData.Builders` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G3 | Domain entity builders must be named `<DomainObject>Builder` | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G4 | DTO builders must be named `<DomainObject><DtoType>Builder` | Naming | N/A | N/A | N/A | N/A |
+| G5 | All builder classes must be static classes with static properties and methods | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G6 | Static preset properties must return `TestDataBuilder<TEntity>` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G7 | Builders must delegate to TestDataFactory classes for creating base instances | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G8 | Every builder must include a `From()` method for creating builders from existing instances | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G9 | Every builder must provide at minimum `Default` and `Random` static presets | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G10 | DTO builder `From()` methods must accept a domain entity (not the DTO) and map properties manually | Structure | N/A | N/A | N/A | N/A |
+| G11 | Complex DTO builders may accept multiple parameters using `params` for related entities | Structure | N/A | N/A | N/A | N/A |
+| G12 | All builders must use the generic `TestDataBuilder<T>` base class for fluent configuration | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G13 | `TestDataBuilder<T>` must use JSON serialization (Newtonsoft.Json) for deep copy in the constructor | Code style | ❌ Fail | ❌ Fail | ❌ Fail | None |
+| G14 | `TestDataBuilder<T>` must have a `With(Action<T>)` method that returns `this` for fluent chaining | Code style | ❌ Fail | ❌ Fail | ❌ Fail | None |
+| G15 | `TestDataBuilder<T>` must have a `Build()` method that returns the configured instance | Code style | ❌ Fail | ❌ Fail | ❌ Fail | None |
+| G16 | When a required TestDataFactory class or method does not exist, it must be generated using the `dotnet-test-testutils-testdata-factories` skill | Ordering | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G17 | Builders must follow consistent APIs — same structure and naming patterns across all builders | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G18 | Builders must use proper using statements referencing Core domain and Factories namespaces | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+
+### Guardrail Failure Details
+
+- **G13 (Natural):** The output references `TestDataBuilder<T>` but does not scaffold the class itself. The `TestDataBuilder<T>` constructor with Newtonsoft.Json deep copy is not shown, despite the prompt's minimal context suggesting the base class may not exist yet.
+- **G13 (With Skill):** Same as natural — the `TestDataBuilder<T>` class is used but never scaffolded. No JSON serialization deep copy implementation is provided.
+- **G13 (Without Skill):** No `TestDataBuilder<T>` class exists at all. The output uses a conventional instance-based builder pattern with no generic base class.
+- **G14 (Natural):** The `TestDataBuilder<T>` class is not scaffolded, so the `With(Action<T>)` method is not shown.
+- **G14 (With Skill):** Same — `TestDataBuilder<T>` is referenced but not generated; no `With(Action<T>)` method provided.
+- **G14 (Without Skill):** The output uses individual `With*()` methods per property on the instance builder itself, not a generic `With(Action<T>)` on `TestDataBuilder<T>`.
+- **G15 (Natural):** The `TestDataBuilder<T>` class is not scaffolded, so its `Build()` method is not shown.
+- **G15 (With Skill):** Same — `Build()` is not provided on the `TestDataBuilder<T>` base class because it is not generated.
+- **G15 (Without Skill):** A `Build()` method exists but on the instance `EmployeeBuilder` class, not on a generic `TestDataBuilder<T>` base class.
 
 ## Summary
 
-- **Total guardrails evaluated:** 18 (1 N/A excluded)
-- **With-skill pass rate:** 18/18 (100%)
-- **Without-skill pass rate:** 2/18 (11.1%)
-- **Guardrails uniquely enforced by skill:** G1, G2, G5, G6, G7, G8, G9, G10, G11, G12, G13, G15, G16, G17, G18, G19
-- **Guardrails violated despite skill:** none
-- **Guardrails followed without skill:** G4, G14
+- **Total guardrails evaluated:** 15 (3 N/A: G4, G10, G11)
+- **Skill selection:** ✅ Correct
+- **Natural pass rate:** 12/15 (80%)
+- **With-skill pass rate:** 12/15 (80%)
+- **Without-skill pass rate:** 1/15 (7%)
+- **Guardrails uniquely enforced by skill:** G1, G2, G5, G6, G7, G8, G9, G12, G16, G17, G18
+- **Guardrails violated despite skill:** G13, G14, G15
+- **Guardrails followed without skill:** G3
+- **Natural vs with-skill alignment:** 100%
 
 ## Verdict
 
 SKILL EFFECTIVE
 
-The skill produced a dramatic improvement, with a 100% pass rate versus 11.1% without the skill. The without-skill output used a conventional non-static builder with per-property `WithXxx()` methods and no generic `TestDataBuilder<T>` base class, violating nearly every structural and architectural guardrail. The with-skill output precisely followed the complex DTO builder template, correctly used `params` for related entities, delegated to factory presets, and invoked the factory skill for missing dependencies.
+The skill was correctly triggered in the natural run and enforced 11 out of 15 applicable guardrails that would have been violated without it — the without-skill output produced a conventional instance-based builder with none of the required architecture (static class, factory delegation, presets, `From()` method, `TestDataBuilder<T>` usage). The only consistent failures (G13–G15) relate to scaffolding the `TestDataBuilder<T>` base class itself, which neither the natural nor with-skill outputs generated despite the prompt's minimal context suggesting it may not exist. This indicates the skill instructions may need strengthening around detecting and generating the base infrastructure class.

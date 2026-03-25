@@ -1,10 +1,11 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Write unit integration tests for the POST /api/orders/ endpoint that creates a new order. The handler uses IOrderRepository and IPaymentService. Include tests for successful creation, missing required fields, unauthorized access, and repository errors."
+- **Test Prompt:** "I'm building a healthcare API with a Patient entity that has properties like FirstName (string), LastName (string), DateOfBirth (DateTime), Email (string), and InsuranceNumber (string). The Patient resource lives at /api/patients/ and supports POST to create a new patient. The endpoint requires Admin role authorization and calls an external validation service to verify the insurance number. Set up the full unit integration test class covering the create operation, including all edge cases and security checks."
 - **Mode:** With Skill
-- **Skill:** `dotnet-test-unit-integration`
-- **Generated at:** March 20, 2026
+- **Skill selected:** `none`
+- **Skill applied:** `dotnet-test-unit-integration`
+- **Generated at:** 2026-03-24
 
 ## Generated Output
 
@@ -16,58 +17,58 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using NSubstitute.ReturnsExtensions;
 using Xunit.Abstractions;
-using OrderApi.Core.Orders;
-using OrderApi.Tests.Utils;
-using OrderApi.Tests.Utils.TestData.Builders;
-using OrderApi.Tests.Utils.Validation;
+using HealthcareApi.Core.Patients;
+using HealthcareApi.Tests.Utils;
+using HealthcareApi.Tests.Utils.TestData.Builders;
+using HealthcareApi.Tests.Utils.Validation;
 
-namespace OrderApi.Tests.Unit.Integration.Orders;
+namespace HealthcareApi.Tests.Unit.Integration.Patients;
 
 [Collection(ApiCollectionFixture.Identifier)]
-public class Order_Create
+public class Patient_Create
 {
     private readonly ApiFixture _fixture;
     private readonly ITestOutputHelper _output;
     private readonly RequestHelper _requestHelper;
 
-    public Order_Create(ApiFixture fixture, ITestOutputHelper output)
+    public Patient_Create(ApiFixture fixture, ITestOutputHelper output)
     {
         _fixture = fixture;
         _output = output;
 
-        _fixture.FakeOrderRepository.Initialise();
-        _fixture.FakePaymentService.Initialise();
+        _fixture.FakePatientRepository.Initialise();
+        _fixture.FakeInsuranceValidationService.Initialise();
 
-        _requestHelper = new RequestHelper(_output, _fixture.HttpClient, "/api/orders/");
-        _requestHelper.AuthorizeHttpClient(Guid.NewGuid(), UserRole.User.ToString());
+        _requestHelper = new RequestHelper(_output, _fixture.HttpClient, "/api/patients/");
+        _requestHelper.AuthorizeHttpClient(Guid.NewGuid(), UserRole.Admin.ToString());
     }
 
     [Fact]
-    public async Task Post_Order_CreatesOrder()
+    public async Task Post_Patient_CreatesPatient()
     {
         // Arrange
-        var request = OrderCreateDtoBuilder.Random.Build();
+        var request = PatientCreateDtoBuilder.Random.Build();
 
-        _fixture.FakePaymentService.Substitute
-            .ProcessPayment(Arg.Any<string>(), Arg.Any<decimal>())
+        _fixture.FakeInsuranceValidationService.Substitute
+            .ValidateInsuranceNumber(Arg.Any<string>())
             .Returns(true);
 
         // Act
-        var response = await _requestHelper.PostAsync<Order>(request, HttpStatusCode.OK);
+        var response = await _requestHelper.PostAsync<Patient>(request, HttpStatusCode.OK);
 
         // Assert
-        var createdOrder = _fixture.FakeOrderRepository.Get(response.Id);
+        var createdPatient = _fixture.FakePatientRepository.Get(response.Id);
 
-        await _fixture.FakePaymentService.Substitute
-            .Received(1).ProcessPayment(request.PaymentMethod, request.TotalAmount);
-        _fixture.FakeOrderRepository.Substitute
-            .Received(1).Create(Arg.Is<Order>(x => x.ValidateContent(request)));
+        await _fixture.FakeInsuranceValidationService.Substitute
+            .Received(1).ValidateInsuranceNumber(request.InsuranceNumber);
+        _fixture.FakePatientRepository.Substitute
+            .Received(1).Create(Arg.Is<Patient>(x => x.ValidateContent(request)));
 
-        response.Should().BeEquivalentTo(createdOrder);
+        response.Should().BeEquivalentTo(createdPatient);
     }
 
     [Fact]
-    public async Task Post_Order_WithoutRequiredProperties_ReturnsBadRequest()
+    public async Task Post_Patient_WithoutRequiredProperties_ReturnsBadRequest()
     {
         // Arrange
         var request = new {};
@@ -76,67 +77,68 @@ public class Order_Create
         var response = await _requestHelper.PostAsync<ValidationProblemDetails>(request, HttpStatusCode.BadRequest);
 
         // Assert
-        _fixture.FakeOrderRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Order>());
-        await _fixture.FakePaymentService.Substitute
-            .DidNotReceive().ProcessPayment(Arg.Any<string>(), Arg.Any<decimal>());
+        _fixture.FakePatientRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Patient>());
 
-        response.ValidateContains("CustomerName", "The CustomerName field is required.");
-        response.ValidateContains("TotalAmount", "The TotalAmount field is required.");
-        response.ValidateContains("PaymentMethod", "The PaymentMethod field is required.");
+        response.ValidateContains("FirstName", "The FirstName field is required.");
+        response.ValidateContains("LastName", "The LastName field is required.");
+        response.ValidateContains("DateOfBirth", "The DateOfBirth field is required.");
+        response.ValidateContains("Email", "The Email field is required.");
+        response.ValidateContains("InsuranceNumber", "The InsuranceNumber field is required.");
     }
 
     [Fact]
-    public async Task Post_Order_WithInvalidPayment_ReturnsBadRequest()
+    public async Task Post_Patient_WithInvalidInsuranceNumber_ReturnsBadRequest()
     {
         // Arrange
-        var request = OrderCreateDtoBuilder.Random.Build();
+        var request = PatientCreateDtoBuilder.Random.Build();
 
-        _fixture.FakePaymentService.Substitute
-            .ProcessPayment(Arg.Any<string>(), Arg.Any<decimal>())
+        _fixture.FakeInsuranceValidationService.Substitute
+            .ValidateInsuranceNumber(Arg.Any<string>())
             .Returns(false);
 
         // Act
         var response = await _requestHelper.PostAsync<ValidationProblemDetails>(request, HttpStatusCode.BadRequest);
 
         // Assert
-        await _fixture.FakePaymentService.Substitute
-            .Received(1).ProcessPayment(request.PaymentMethod, request.TotalAmount);
-        _fixture.FakeOrderRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Order>());
+        await _fixture.FakeInsuranceValidationService.Substitute
+            .Received(1).ValidateInsuranceNumber(request.InsuranceNumber);
+        _fixture.FakePatientRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Patient>());
 
-        response.ValidateBadRequest($"Payment processing failed for method {request.PaymentMethod}");
+        response.ValidateBadRequest($"Invalid data - {request.InsuranceNumber}");
     }
 
     [Fact]
-    public async Task Post_Order_WithoutAuthentication_ReturnsUnauthorized()
+    public async Task Post_Patient_WithInvalidEmail_ReturnsBadRequest()
     {
         // Arrange
-        _requestHelper.RemoveAuthorization();
-        var request = OrderCreateDtoBuilder.Random.Build();
+        var request = PatientCreateDtoBuilder.Random
+            .With(x => x.Email = "invalid-email")
+            .Build();
 
         // Act
-        await _requestHelper.PostAsync(request, HttpStatusCode.Unauthorized);
+        var response = await _requestHelper.PostAsync<ValidationProblemDetails>(request, HttpStatusCode.BadRequest);
 
         // Assert
-        _fixture.FakeOrderRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Order>());
-        await _fixture.FakePaymentService.Substitute
-            .DidNotReceive().ProcessPayment(Arg.Any<string>(), Arg.Any<decimal>());
+        _fixture.FakePatientRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Patient>());
+
+        response.ValidateContains("Email", "The Email field is not a valid e-mail address.");
     }
 
     [Fact]
-    public async Task Post_Order_RepositoryError_ReturnsInternalServerError()
+    public async Task Post_Patient_RepositoryError_ReturnsInternalServerError()
     {
         // Arrange
-        var request = OrderCreateDtoBuilder.Random.Build();
+        var request = PatientCreateDtoBuilder.Random.Build();
 
-        _fixture.FakePaymentService.Substitute
-            .ProcessPayment(Arg.Any<string>(), Arg.Any<decimal>())
+        _fixture.FakeInsuranceValidationService.Substitute
+            .ValidateInsuranceNumber(Arg.Any<string>())
             .Returns(true);
 
-        _fixture.FakeOrderRepository.Substitute
-            .Create(Arg.Any<Order>())
+        _fixture.FakePatientRepository.Substitute
+            .Create(Arg.Any<Patient>())
             .Throws(new Exception("Database error"));
 
         // Act
@@ -144,21 +146,52 @@ public class Order_Create
     }
 
     [Fact]
-    public async Task Post_Order_PaymentServiceError_ReturnsInternalServerError()
+    public async Task Post_Patient_InsuranceValidationServiceError_ReturnsInternalServerError()
     {
         // Arrange
-        var request = OrderCreateDtoBuilder.Random.Build();
+        var request = PatientCreateDtoBuilder.Random.Build();
 
-        _fixture.FakePaymentService.Substitute
-            .ProcessPayment(Arg.Any<string>(), Arg.Any<decimal>())
-            .Throws(new Exception("Payment service unavailable"));
+        _fixture.FakeInsuranceValidationService.Substitute
+            .ValidateInsuranceNumber(Arg.Any<string>())
+            .Throws(new Exception("External service unavailable"));
 
         // Act
         await _requestHelper.PostAsync(request, HttpStatusCode.InternalServerError);
 
         // Assert
-        _fixture.FakeOrderRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Order>());
+        _fixture.FakePatientRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Patient>());
+    }
+
+    [Fact]
+    public async Task Post_Patient_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        // Arrange
+        _requestHelper.RemoveAuthorization();
+        var request = PatientCreateDtoBuilder.Random.Build();
+
+        // Act
+        await _requestHelper.PostAsync(request, HttpStatusCode.Unauthorized);
+
+        // Assert
+        _fixture.FakePatientRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Patient>());
+    }
+
+    [Fact]
+    public async Task Post_Patient_AsUser_ReturnsForbidden()
+    {
+        // Arrange
+        _requestHelper.RemoveAuthorization();
+        _requestHelper.AuthorizeHttpClient(Guid.NewGuid(), UserRole.User.ToString());
+        var request = PatientCreateDtoBuilder.Random.Build();
+
+        // Act
+        await _requestHelper.PostAsync(request, HttpStatusCode.Forbidden);
+
+        // Assert
+        _fixture.FakePatientRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Patient>());
     }
 }
 ```

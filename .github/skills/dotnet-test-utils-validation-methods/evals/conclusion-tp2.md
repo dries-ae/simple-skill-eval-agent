@@ -1,41 +1,59 @@
 # Evaluation Conclusion
 
 ## Metadata
-- **Test Prompt:** "Add a ValidateConflict method to ProblemDetailsValidation. It should validate that the ProblemDetails Type is 'Conflict', Title is 'Resource Conflict', and Status is 409. Provide an overload that also accepts an instance path parameter, and chain it to the base ValidateConflict method."
+- **Test Prompt:** "I'm working on error handling tests for our healthcare API and I need reusable assertion helpers for ProblemDetails responses. We need to validate BadRequest, NotFound, and Forbidden error responses with their detail messages and instance paths. Some overloads should accept just the detail string, others should also take the instance."
 - **Skill:** `dotnet-test-utils-validation-methods`
+- **Test case type:** Positive
+
+## Skill Selection Assessment
+
+- **Skill selected in natural run:** `dotnet-test-utils-validation-methods`
+- **Expected selection:** `dotnet-test-utils-validation-methods`
+- **Selection result:** ✅ Correct
+- **Selection reasoning:** The prompt asks for "reusable assertion helpers" for ProblemDetails responses, which maps directly to the validation extension methods skill. The runner correctly identified the domain (test validation utilities) and selected the appropriate skill over other test utility skills (builders, factories, fakes).
 
 ## Guardrail Assessment
 
-| # | Guardrail | Category | With Skill | Without Skill | Skill Impact |
-|---|-----------|----------|------------|---------------|--------------|
-| G1 | Class name follows `{Type}Validation` pattern | Naming | ✅ Pass | ✅ Pass | None |
-| G2 | Class is `public static` | Structure | ✅ Pass | ✅ Pass | None |
-| G3 | Methods are `public static` extension methods | Structure | ✅ Pass | ✅ Pass | None |
-| G4 | Namespace follows `{ProjectName}.Tests.Utils.Validation` | Naming | ✅ Pass | ❌ Fail | Positive |
-| G5 | Return type is `bool` (always returns `true`) | Structure | ✅ Pass | ❌ Fail | Positive |
-| G6 | Uses FluentAssertions for all assertions | Required elements | ✅ Pass | ✅ Pass | None |
-| G7 | Method names follow intent-based naming (`Validate{ErrorType}`) | Naming | ✅ Pass | ✅ Pass | None |
-| G8 | Method overloading for different parameter combinations | Structure | ✅ Pass | ✅ Pass | None |
-| G9 | Overloaded method chains to base method | Structure | ✅ Pass | ✅ Pass | None |
-| G10 | Chaining order: validate extra params first, then `return base()` (per ProblemDetails pattern) | Ordering | ✅ Pass | ❌ Fail | Positive |
-| G11 | Base method includes `NotBeNull()` check on the ProblemDetails object | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G12 | Base ProblemDetails method accepts a `detail` string parameter (consistent with existing pattern) | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G13 | Parameter naming uses `actual` for the `this` parameter | Code style | ✅ Pass | ❌ Fail | Positive |
-| G14 | Base method validates `Detail` property (consistent ProblemDetails property validation) | Required elements | ✅ Pass | ❌ Fail | Positive |
-| G15 | Includes `using FluentAssertions;` import | Required elements | ✅ Pass | ✅ Pass | None |
-| G16 | Includes `using Microsoft.AspNetCore.Mvc;` import | Required elements | ✅ Pass | ✅ Pass | None |
+| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
+|---|-----------|----------|---------|------------|---------------|--------------|
+| G1 | Class must be named `{Type}Validation` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G2 | Method names must be intent-based: `Validate{ErrorType}` for error responses | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G3 | Class must be declared as `public static class` with `public static` extension methods | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G4 | Namespace must follow `{ProjectName}.Tests.Utils.Validation` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G5 | File must be placed in the `Tests.Utils/Validation/` folder | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G6 | Every validation method must return `bool` (always `true`) to enable fluent chaining | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G7 | All assertions must use FluentAssertions library | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G8 | Use method overloading for multiple validation scenarios | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G9 | Methods must be extension methods (first parameter uses `this` keyword) | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G10 | Use `BeEquivalentTo` for structural comparison | Code style | N/A | N/A | N/A | N/A |
+| G11 | Explicitly validate generated/computed properties | Code style | N/A | N/A | N/A | N/A |
+| G12 | Use `BeCloseTo` with 5-second tolerance for DateTime fields | Code style | N/A | N/A | N/A | N/A |
+| G13 | One validation class per entity or DTO type | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G14 | Support method chaining by calling one overload from another | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+
+### Guardrail Failure Details
+
+- **G1 (Without Skill):** Class is named `ProblemDetailsAssertions` instead of the required `ProblemDetailsValidation` naming convention.
+- **G2 (Without Skill):** Methods are named `ShouldBeBadRequest`, `ShouldBeNotFound`, `ShouldBeForbidden` instead of the required `ValidateBadRequest`, `ValidateNotFound`, `ValidateForbidden` pattern.
+- **G4 (Without Skill):** Namespace is `Api.Tests.Helpers` instead of the required `{ProjectName}.Tests.Utils.Validation` pattern.
+- **G5 (Without Skill):** The namespace `Api.Tests.Helpers` implies placement in a `Helpers/` folder rather than the required `Tests.Utils/Validation/` folder.
+- **G6 (Without Skill):** Methods return `async Task` instead of `bool`. They do not return `true` to enable fluent chaining.
+- **G14 (Without Skill):** Each overloaded method (with `instance` parameter) duplicates all assertion logic instead of calling the base overload. For example, `ShouldBeBadRequest(response, detail, instance)` repeats all assertions from `ShouldBeBadRequest(response, detail)` rather than delegating to it.
 
 ## Summary
 
-- **Total guardrails evaluated:** 16
-- **With-skill pass rate:** 16/16 (100%)
-- **Without-skill pass rate:** 9/16 (56.25%)
-- **Guardrails uniquely enforced by skill:** G4 (namespace pattern), G5 (bool return type), G10 (chaining order), G11 (NotBeNull check), G12 (detail parameter), G13 (parameter naming `actual`), G14 (Detail property validation)
+- **Total guardrails evaluated:** 11 (3 N/A: G10, G11, G12)
+- **Skill selection:** ✅ Correct
+- **Natural pass rate:** 11/11 (100%)
+- **With-skill pass rate:** 11/11 (100%)
+- **Without-skill pass rate:** 5/11 (45.5%)
+- **Guardrails uniquely enforced by skill:** G1, G2, G4, G5, G6, G14
 - **Guardrails violated despite skill:** none
-- **Guardrails followed without skill:** G1, G2, G3, G6, G7, G8, G9, G15, G16
+- **Guardrails followed without skill:** G3, G7, G8, G9, G13
+- **Natural vs with-skill alignment:** 100%
 
 ## Verdict
 
 SKILL EFFECTIVE
 
-The skill achieved a 100% pass rate versus 56.25% without it, uniquely enforcing 7 guardrails. The most impactful differences are the `bool` return type convention (without-skill returned `ProblemDetails`), the correct namespace structure including `.Utils`, the `detail` parameter and its validation on the base method, the `NotBeNull()` check, the correct chaining order (extra params first, then return chain to base), and the `actual` parameter naming convention. These are all domain-specific patterns that the model would not naturally produce without the skill's guidance.
+The skill was correctly selected in the natural run and both the natural and with-skill outputs achieved 100% guardrail compliance, while the without-skill output failed 6 of 11 applicable guardrails (45.5% pass rate). The skill uniquely enforces critical conventions — class naming (`{Type}Validation`), method naming (`Validate{ErrorType}`), namespace structure, `bool` return type for fluent chaining, and the overload delegation pattern — none of which were followed without the skill active.

@@ -2,29 +2,41 @@
 
 **Overall verdict: SKILL EFFECTIVE**
 
-All four test prompts (three positive, one negative) achieved a 100% with-skill pass rate, while without-skill compliance ranged from 0% to 17%. The skill consistently and decisively enforces its guardrails across domain entity builders, DTO builders, complex aggregation builders, and cross-skill boundary scenarios.
+All four test prompts — three positive and one negative — resulted in a SKILL EFFECTIVE verdict. The skill was correctly selected for all builder-related prompts and correctly not selected for the factory-oriented negative prompt. Guardrail compliance with the skill active ranged from 80% to 100%, while without the skill it dropped to 7–12.5%, demonstrating decisive value.
+
+### Skill Selection Summary
+
+| Test Prompt | Expected Selection | Actual Selection | Result |
+|---|---|---|---|
+| TP1 — `Invoice domain + DTO builder` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+| TP2 — `Appointment builder + complex DTO with params` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+| TP3 — `Employee builder, missing factory` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+| TP4 — `Product TestDataFactory with Bogus` | NOT `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-factories` | ✅ Correct |
+
+**Skill selection accuracy: 4/4 (100%)**
 
 ### Guardrail Compliance Summary
 
-| Test Prompt | Type | With Skill | Without Skill | Delta |
+| Test Prompt | Natural | With Skill | Without Skill | Skill Delta |
 |---|---|---|---|---|
-| TP1 — `Invoice domain entity builder` | Positive | **15/15 (100%)** | 1/15 (7%) | +93% |
-| TP2 — `OrderCreateDto builder + TestDataBuilder<T>` | Positive | **18/18 (100%)** | 3/18 (17%) | +83% |
-| TP3 — `ProjectSummaryDto with missing factory` | Positive | **18/18 (100%)** | 2/18 (11%) | +89% |
-| TP4 — `Customer factory (negative case)` | Negative | **18/18 (100%)** | 0/18 (0%) | +100% |
+| TP1 — `Invoice domain + DTO builder` | 13/13 (100%) | **16/16 (100%)** | 2/16 (12.5%) | +87.5% |
+| TP2 — `Appointment builder + complex DTO with params` | 17/17 (100%) | **17/17 (100%)** | 2/17 (11.8%) | +88.2% |
+| TP3 — `Employee builder, missing factory` | 12/15 (80%) | **12/15 (80%)** | 1/15 (7%) | +73% |
+| TP4 — `Product TestDataFactory with Bogus` | 0/0 (N/A) | **15/15 (100%)** | 0/0 (N/A) | N/A |
 
 ### Key Findings
 
-- **Skill selection:** The skill was correctly invoked for all three positive test prompts targeting builder generation. For the negative case (TP4), which explicitly asked for a TestDataFactory, the with-skill output correctly recognized the boundary and produced a compliant builder while delegating factory generation to the `dotnet-test-utils-testdata-factories` skill, demonstrating strong cross-skill awareness.
+- **Skill selection:** The skill was correctly triggered for all three positive prompts (explicit "builder" terminology) and correctly not triggered for the negative prompt (factory request with Bogus). Selection accuracy was 100%, indicating well-calibrated skill descriptions and clear domain boundaries between the builders and factories skills.
+
+- **Natural vs with-skill alignment:** TP2 and TP3 show 100% alignment between natural and with-skill outputs, while TP1 shows 83% alignment (G13–G15 were N/A in natural but Pass in with-skill because the natural run did not scaffold the `TestDataBuilder<T>` base class). TP4 shows 0% alignment as expected for a negative test case. When the skill is naturally triggered, it produces outputs very close to the forced with-skill baseline.
 
 - **Strongest guardrail impact areas:**
-  - Static class structure with static properties returning `TestDataBuilder<T>` — without the skill, all outputs used instance-based builder patterns
-  - Factory delegation pattern (`Default`/`Random` presets delegating to `{Entity}Factory`) — never followed without the skill
-  - Generic `With(Action<T>)` method instead of per-property `WithXxx()` methods — without the skill, all outputs used per-property setters
-  - Deep copy via JSON serialization in `TestDataBuilder<T>` constructor — never produced without the skill
-  - `From()` method accepting domain entities — consistently absent without the skill
-  - Missing factory auto-generation via the `dotnet-test-utils-testdata-factories` skill (G13) — only enforced with the skill
+  - **Static class architecture (G5, G6):** Without the skill, the model produces instance-based builders instead of the required static classes with `TestDataBuilder<T>` return types.
+  - **Factory delegation (G7):** Without the skill, builders use hardcoded default values instead of delegating to TestDataFactory classes.
+  - **`TestDataBuilder<T>` base class (G12–G15):** The generic base class with JSON deep copy, `With(Action<T>)`, and `Build()` is never produced without the skill.
+  - **Namespace and folder conventions (G1, G2):** Without the skill, builders are placed in flat `Tests.Builders` namespaces instead of the required `Tests.Utils.TestData.Builders` structure.
+  - **`From()` method and presets (G8, G9):** Without the skill, `From()` methods are missing or incorrectly named, and `Random` presets are absent.
 
-- **Without-skill divergence:** Without the skill, the LLM consistently produced conventional instance-based builder patterns with per-property setter methods, inline default values, no factory dependency, and no use of the generic `TestDataBuilder<T>` class. The only guardrails occasionally followed without the skill were basic naming conventions (e.g., `InvoiceBuilder`, `OrderCreateDtoBuilder`) and the presence of a `Build()` method.
+- **Without-skill divergence:** Without the skill, the model consistently produces a conventional instance-based builder pattern — non-static classes with per-property `WithX()` methods, hardcoded defaults, no factory delegation, no `TestDataBuilder<T>` base class, and flat namespace structures. Only basic naming conventions (G3, G4) are followed reliably without the skill.
 
-Detailed per-test-prompt results including the generated output and full conclusion are available in the `detail-tp{n}.md` files.
+Detailed per-test-prompt results including all generated outputs and full conclusions are available in the `summary-detail-tp{n}.md` files.
