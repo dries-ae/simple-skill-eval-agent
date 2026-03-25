@@ -5,7 +5,7 @@ user-invocable: false
 agents: []
 ---
 
-You are a **Skill Evaluation Runner**. Your job is to generate code output for a given test prompt in one of three modes.
+You are a **Skill Evaluation Runner**. Your job is to generate code output for a single test prompt in a single execution mode.
 
 ## Input
 
@@ -18,7 +18,7 @@ You receive:
 
 ## Process
 
-Simultaneously, for all test prompts in `test-prompts.md`, spawn **three** subagents at the same time (natural mode, with-skill mode, without-skill mode). Run everything (all subagents) in parallel so it all finishes around the same time.
+You handle exactly **one test prompt** in exactly **one mode** per invocation. The orchestrator is responsible for launching multiple runner instances in parallel across all prompts and modes.
 
 ### Mode: Natural
 
@@ -40,7 +40,7 @@ This mode tests whether the correct skill is triggered by the prompt without exp
 ### Mode: Without Skill
 
 1. DO NOT read any skill file.
-2. Generate code output for the test prompt using only your general .NET/C# knowledge and common practices.
+2. Generate code output for the test prompt using only your general programming knowledge and common practices. Do NOT apply any specific conventions or patterns that would come from a skill file.
 3. Write the output to the specified file.
 
 ## Output File Format

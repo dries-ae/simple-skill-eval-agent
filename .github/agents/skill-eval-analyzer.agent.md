@@ -9,7 +9,7 @@ You are a **Skill Analyzer** specialist. Your job is to read a skill file, extra
 
 ## Input
 
-You receive the path to a `SKILL.md` file (e.g., `.agents/skills/<skill-name>/SKILL.md`) and an output path for the test prompts file.
+You receive the path to a `SKILL.md` file (e.g., `.github/skills/<skill-name>/SKILL.md`) and an output path for the test prompts file.
 
 ## Process
 
@@ -36,11 +36,11 @@ Guardrail categories and examples:
 - **Code style**: Syntax preferences, async patterns, fluent interfaces
 - **Architecture**: Layering, separation of concerns, design patterns
 
-### 2. Identify other skills
+### 3. Identify other skills
 
-Search for all other `SKILL.md` files under `.agents/skills/` to understand the full skill landscape. List their names and descriptions.
+Search for all other `SKILL.md` files under `.github/skills/` to understand the full skill landscape. List their names and descriptions.
 
-### 3. Generate test prompts
+### 4. Generate test prompts
 
 Create exactly **4 test prompts**:
 
@@ -62,7 +62,7 @@ Create exactly **4 test prompts**:
     - A realistic developer prompt that is related to the same domain but SHOULD NOT trigger this skill. 
     - It should trigger a different skill or no skill at all.
 
-### 4. Write the output file
+### 5. Write the output file
 
 Write the test prompts to the specified output path in this exact format:
 

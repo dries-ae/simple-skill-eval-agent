@@ -19,7 +19,7 @@ You receive:
 
 ## Process
 
-For each test prompt, spawn a separate subagent in the same turn to evaluate the generated results (natural, with-skill, without-skill). Launch everything at once so it all finishes around the same time.
+You handle exactly **one test prompt** per invocation, assessing its three outputs (natural, with-skill, without-skill) against all guardrails. The orchestrator is responsible for launching multiple assessor instances in parallel across all test prompts.
 
 ### 1. Read guardrails from the test-prompts file
 
@@ -31,6 +31,7 @@ Read the test-prompts file at the provided path and extract every guardrail from
 - **Required elements**: Mandatory properties, methods, imports, patterns
 - **Prohibited patterns**: Anti-patterns, "DON'T" items, common mistakes
 - **Code style**: Syntax preferences, async patterns, fluent interfaces
+- **Architecture**: Layering, separation of concerns, design patterns
 
 ### 2. Assess skill selection (natural run)
 
@@ -66,6 +67,14 @@ Determine whether the skill made a measurable difference:
 - Were there guardrails that all three outputs followed (indicating the guardrail adds no value)?
 - Were there guardrails that none of the outputs followed (indicating the skill instruction is too weak)?
 
+Assign one of three verdicts:
+
+- **SKILL EFFECTIVE** — For positive cases: the skill was correctly selected AND with-skill output demonstrates meaningfully higher guardrail compliance than without-skill output (delta ≥ 15 percentage points) AND with-skill compliance is ≥ 80%. For negative cases: the skill was correctly NOT selected, demonstrating clear boundary separation from neighboring skills.
+- **SKILL PARTIALLY EFFECTIVE** — The skill shows mixed results: some guardrails are uniquely enforced but the skill was incorrectly selected/not selected, OR with-skill compliance is below 80%, OR the delta over without-skill is marginal (< 15 percentage points).
+- **SKILL INEFFECTIVE** — The skill provides no measurable value: with-skill output does not comply with significantly more guardrails than without-skill output, OR the skill was incorrectly selected AND with-skill compliance is below 50%.
+
+**Pass rate calculation:** Count only guardrails with a definitive Pass or Fail outcome. Exclude N/A guardrails from both the numerator and denominator. Report as `X/Y (Z%)` where Y is the count of applicable (non-N/A) guardrails.
+
 ### 7. Write the conclusion
 
 Write the conclusion to the specified output path in this exact format:
@@ -77,6 +86,24 @@ Write the conclusion to the specified output path in this exact format:
 - **Test Prompt:** "<the exact prompt>"
 - **Skill:** `<skill-name>`
 - **Test case type:** Positive / Negative
+
+## Verdict
+
+<One of: SKILL EFFECTIVE / SKILL PARTIALLY EFFECTIVE / SKILL INEFFECTIVE>
+
+<Brief justification (2-3 sentences) explaining the verdict, covering both skill selection accuracy and guardrail compliance.>
+
+## Summary
+
+- **Total guardrails evaluated:** <count>
+- **Skill selection:** ✅ Correct / ❌ Incorrect
+- **Natural pass rate:** <X/Y> (<percentage>%)
+- **With-skill pass rate:** <X/Y> (<percentage>%)
+- **Without-skill pass rate:** <X/Y> (<percentage>%)
+- **Guardrails uniquely enforced by skill:** <list>
+- **Guardrails violated despite skill:** <list or "none">
+- **Guardrails followed without skill:** <list>
+- **Natural vs with-skill alignment:** <percentage of guardrails where natural and with-skill agree>
 
 ## Skill Selection Assessment
 
@@ -96,27 +123,23 @@ Write the conclusion to the specified output path in this exact format:
 
 For every guardrail that received a ❌ Fail in any of the three outputs, add a bullet explaining the specific violation:
 
-- **G{n} ({output}):** <concise description of what the output did wrong and what was expected>
+- **G{n}:** <guardrail description> — <description of what was expected>
+    - **({output}):** <concise description of what the output did wrong and what was expected>
 
 Group multiple failures of the same guardrail across outputs into separate bullets (one per output). Only include guardrails that failed — omit passing guardrails from this section.
 
-## Summary
+## Generated Outputs
+### Natural
 
-- **Total guardrails evaluated:** <count>
-- **Skill selection:** ✅ Correct / ❌ Incorrect
-- **Natural pass rate:** <X/Y> (<percentage>%)
-- **With-skill pass rate:** <X/Y> (<percentage>%)
-- **Without-skill pass rate:** <X/Y> (<percentage>%)
-- **Guardrails uniquely enforced by skill:** <list>
-- **Guardrails violated despite skill:** <list or "none">
-- **Guardrails followed without skill:** <list>
-- **Natural vs with-skill alignment:** <percentage of guardrails where natural and with-skill agree>
+<the complete generated code output from the natural result file — preserve in full, do not truncate>
 
-## Verdict
+### With Skill
 
-<One of: SKILL EFFECTIVE / SKILL PARTIALLY EFFECTIVE / SKILL INEFFECTIVE>
+<the complete generated code output from the with-skill result file — preserve in full, do not truncate>
 
-<Brief justification (2-3 sentences) explaining the verdict, covering both skill selection accuracy and guardrail compliance.>
+### Without Skill
+
+<the complete generated code output from the without-skill result file — preserve in full, do not truncate>
 ```
 
 ## Constraints
