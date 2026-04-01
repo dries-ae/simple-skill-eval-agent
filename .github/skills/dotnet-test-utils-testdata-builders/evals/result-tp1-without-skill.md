@@ -1,189 +1,140 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` domain entity in our billing module. The Invoice has properties Id (Guid), InvoiceNumber (string), Amount (decimal), IssuedDate (DateTime), and Status (InvoiceStatus enum). The project namespace is BillingApi. Also create the corresponding InvoiceCreateDtoBuilder that maps from the Invoice entity to InvoiceCreateDto."
+- **Test Prompt:** "I need a TestDataBuilder for a domain entity called `Appointment` in my healthcare .NET project `ClinicApi`. The entity has properties Id (Guid), PatientName (string), DoctorName (string), ScheduledAt (DateTime), and Status (AppointmentStatus enum). The AppointmentFactory already exists with Default and Random presets. Also create an AppointmentCreateDtoBuilder for the AppointmentCreateDto which maps PatientName, DoctorName, and ScheduledAt from the domain entity."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-### InvoiceStatus.cs
+### AppointmentBuilder.cs
 
 ```csharp
-namespace BillingApi;
+using ClinicApi.Domain;
 
-public enum InvoiceStatus
-{
-    Draft,
-    Sent,
-    Paid,
-    Overdue,
-    Cancelled
-}
-```
+namespace ClinicApi.Tests.Builders;
 
-### Invoice.cs
-
-```csharp
-namespace BillingApi;
-
-public class Invoice
-{
-    public Guid Id { get; set; }
-    public string InvoiceNumber { get; set; } = string.Empty;
-    public decimal Amount { get; set; }
-    public DateTime IssuedDate { get; set; }
-    public InvoiceStatus Status { get; set; }
-}
-```
-
-### InvoiceCreateDto.cs
-
-```csharp
-namespace BillingApi;
-
-public class InvoiceCreateDto
-{
-    public string InvoiceNumber { get; set; } = string.Empty;
-    public decimal Amount { get; set; }
-    public DateTime IssuedDate { get; set; }
-    public InvoiceStatus Status { get; set; }
-}
-```
-
-### InvoiceBuilder.cs
-
-```csharp
-namespace BillingApi.Tests.Builders;
-
-public class InvoiceBuilder
+public class AppointmentBuilder
 {
     private Guid _id = Guid.NewGuid();
-    private string _invoiceNumber = "INV-001";
-    private decimal _amount = 100.00m;
-    private DateTime _issuedDate = DateTime.UtcNow;
-    private InvoiceStatus _status = InvoiceStatus.Draft;
+    private string _patientName = "John Doe";
+    private string _doctorName = "Dr. Smith";
+    private DateTime _scheduledAt = DateTime.UtcNow.AddDays(1);
+    private AppointmentStatus _status = AppointmentStatus.Scheduled;
 
-    public InvoiceBuilder WithId(Guid id)
+    public AppointmentBuilder WithId(Guid id)
     {
         _id = id;
         return this;
     }
 
-    public InvoiceBuilder WithInvoiceNumber(string invoiceNumber)
+    public AppointmentBuilder WithPatientName(string patientName)
     {
-        _invoiceNumber = invoiceNumber;
+        _patientName = patientName;
         return this;
     }
 
-    public InvoiceBuilder WithAmount(decimal amount)
+    public AppointmentBuilder WithDoctorName(string doctorName)
     {
-        _amount = amount;
+        _doctorName = doctorName;
         return this;
     }
 
-    public InvoiceBuilder WithIssuedDate(DateTime issuedDate)
+    public AppointmentBuilder WithScheduledAt(DateTime scheduledAt)
     {
-        _issuedDate = issuedDate;
+        _scheduledAt = scheduledAt;
         return this;
     }
 
-    public InvoiceBuilder WithStatus(InvoiceStatus status)
+    public AppointmentBuilder WithStatus(AppointmentStatus status)
     {
         _status = status;
         return this;
     }
 
-    public Invoice Build()
+    public Appointment Build()
     {
-        return new Invoice
+        return new Appointment
         {
             Id = _id,
-            InvoiceNumber = _invoiceNumber,
-            Amount = _amount,
-            IssuedDate = _issuedDate,
+            PatientName = _patientName,
+            DoctorName = _doctorName,
+            ScheduledAt = _scheduledAt,
             Status = _status
         };
     }
 
-    public static InvoiceBuilder Default() => new();
+    public static AppointmentBuilder Default()
+    {
+        return new AppointmentBuilder();
+    }
 
-    public static InvoiceBuilder PaidInvoice() =>
-        new InvoiceBuilder()
-            .WithStatus(InvoiceStatus.Paid)
-            .WithAmount(250.00m);
-
-    public static InvoiceBuilder OverdueInvoice() =>
-        new InvoiceBuilder()
-            .WithStatus(InvoiceStatus.Overdue)
-            .WithIssuedDate(DateTime.UtcNow.AddDays(-60));
+    public static AppointmentBuilder Random()
+    {
+        return new AppointmentBuilder()
+            .WithId(Guid.NewGuid())
+            .WithPatientName($"Patient_{Guid.NewGuid():N}".Substring(0, 15))
+            .WithDoctorName($"Dr. {Guid.NewGuid():N}".Substring(0, 12))
+            .WithScheduledAt(DateTime.UtcNow.AddDays(new Random().Next(1, 30)))
+            .WithStatus((AppointmentStatus)new Random().Next(0, 3));
+    }
 }
 ```
 
-### InvoiceCreateDtoBuilder.cs
+### AppointmentCreateDtoBuilder.cs
 
 ```csharp
-namespace BillingApi.Tests.Builders;
+using ClinicApi.Dtos;
 
-public class InvoiceCreateDtoBuilder
+namespace ClinicApi.Tests.Builders;
+
+public class AppointmentCreateDtoBuilder
 {
-    private string _invoiceNumber = "INV-001";
-    private decimal _amount = 100.00m;
-    private DateTime _issuedDate = DateTime.UtcNow;
-    private InvoiceStatus _status = InvoiceStatus.Draft;
+    private string _patientName = "John Doe";
+    private string _doctorName = "Dr. Smith";
+    private DateTime _scheduledAt = DateTime.UtcNow.AddDays(1);
 
-    public InvoiceCreateDtoBuilder WithInvoiceNumber(string invoiceNumber)
+    public AppointmentCreateDtoBuilder WithPatientName(string patientName)
     {
-        _invoiceNumber = invoiceNumber;
+        _patientName = patientName;
         return this;
     }
 
-    public InvoiceCreateDtoBuilder WithAmount(decimal amount)
+    public AppointmentCreateDtoBuilder WithDoctorName(string doctorName)
     {
-        _amount = amount;
+        _doctorName = doctorName;
         return this;
     }
 
-    public InvoiceCreateDtoBuilder WithIssuedDate(DateTime issuedDate)
+    public AppointmentCreateDtoBuilder WithScheduledAt(DateTime scheduledAt)
     {
-        _issuedDate = issuedDate;
+        _scheduledAt = scheduledAt;
         return this;
     }
 
-    public InvoiceCreateDtoBuilder WithStatus(InvoiceStatus status)
+    public AppointmentCreateDto Build()
     {
-        _status = status;
-        return this;
-    }
-
-    public InvoiceCreateDto Build()
-    {
-        return new InvoiceCreateDto
+        return new AppointmentCreateDto
         {
-            InvoiceNumber = _invoiceNumber,
-            Amount = _amount,
-            IssuedDate = _issuedDate,
-            Status = _status
+            PatientName = _patientName,
+            DoctorName = _doctorName,
+            ScheduledAt = _scheduledAt
         };
     }
 
-    public static InvoiceCreateDtoBuilder FromInvoice(Invoice invoice)
+    public static AppointmentCreateDtoBuilder Default()
     {
-        return new InvoiceCreateDtoBuilder()
-            .WithInvoiceNumber(invoice.InvoiceNumber)
-            .WithAmount(invoice.Amount)
-            .WithIssuedDate(invoice.IssuedDate)
-            .WithStatus(invoice.Status);
+        return new AppointmentCreateDtoBuilder();
     }
 
-    public static InvoiceCreateDtoBuilder FromInvoiceBuilder(InvoiceBuilder invoiceBuilder)
+    public static AppointmentCreateDtoBuilder FromAppointment(Appointment appointment)
     {
-        var invoice = invoiceBuilder.Build();
-        return FromInvoice(invoice);
+        return new AppointmentCreateDtoBuilder()
+            .WithPatientName(appointment.PatientName)
+            .WithDoctorName(appointment.DoctorName)
+            .WithScheduledAt(appointment.ScheduledAt);
     }
-
-    public static InvoiceCreateDtoBuilder Default() => new();
 }
 ```

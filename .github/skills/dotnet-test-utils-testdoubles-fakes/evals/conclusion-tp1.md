@@ -1,79 +1,322 @@
 # Evaluation Conclusion
 
 ## Metadata
-- **Test Prompt:** "Create a FakeOrderRepository for my IOrderRepository port. The interface has these async methods: Create(Order order) returning Task<Order>, Get(Guid id) returning Task<Order?>, GetAll() returning Task<IEnumerable<Order>>, Find(Expression<Func<Order, bool>> predicate) returning Task<IEnumerable<Order>>, Update(Guid id, Action<Order> updateAction) returning Task<Order>, and Delete(Order order) returning Task. The Order entity has an Id (Guid), CustomerName (string), TotalAmount (decimal), and Status (string). The namespace is ECommerce.Api."
+- **Test Prompt:** "Create a FakeOrderRepository for the IOrderRepository interface in our e-commerce .NET solution. The interface has these methods: Task<Order> Create(Order order), Task<Order?> Get(Guid id), Task<IEnumerable<Order>> GetAll(), Task<IEnumerable<Order>> Find(Expression<Func<Order, bool>> predicate), Task<Order> Update(Guid id, Action<Order> updateAction), and void Delete(Order order). The namespace is ECommerceApi."
 - **Skill:** `dotnet-test-utils-testdoubles-fakes`
 - **Test case type:** Positive
-
-## Skill Selection Assessment
-
-- **Skill selected in natural run:** `dotnet-test-utils-testdoubles-fakes`
-- **Expected selection:** `dotnet-test-utils-testdoubles-fakes`
-- **Selection result:** ✅ Correct
-- **Selection reasoning:** The prompt explicitly asks to create a "FakeOrderRepository" for an "IOrderRepository port," directly matching the skill's domain of generating Fakes for outgoing ports. The use of "Fake" naming, port/interface terminology, and repository CRUD method signatures all strongly signal this skill over alternatives like testdata-builders or testdata-factories.
-
-## Guardrail Assessment
-
-| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
-|---|-----------|----------|---------|------------|---------------|--------------|
-| G1 | Class must be named `Fake[PortName]` | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G2 | Namespace must follow `[Namespace].Tests.Utils.TestDoubles.Fakes` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G3 | Class must expose a `Substitute` property typed as the port interface | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G4 | Repository fakes must maintain an in-memory `List<T>` collection property | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G5 | Service fakes must NOT have in-memory collections unless service manages state | Structure | N/A | N/A | N/A | N/A |
-| G6 | Constructor must initialize substitute via `NSubstitute.Substitute.For<T>()` and call `Initialise()` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G7 | Must include `using NSubstitute;` and `using NSubstitute.ClearExtensions;` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G8 | Must have `Initialise()` with `[]` reset and `ClearSubstitute()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G9 | `Initialise()` must set up default behaviors with `.Returns()` / `.ReturnsForAnyArgs()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G10 | Repository fakes must provide a `Given([Entity])` helper method | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G11 | Repository fakes must provide a `Get(Guid)` helper method | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G12 | Mutating methods must update in-memory collection and return modified entity | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G13 | Use `Arg.Any<T>()` for flexible argument matching in `Initialise()` | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G14 | Use `x.Arg<T>()` to extract actual argument values in `.Returns()` callbacks | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G15 | Query methods must return data from in-memory collection using LINQ | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G16 | Async methods returning `Task<T>` must use `Task.FromResult(value)` pattern | Code style | ❌ Fail | ❌ Fail | ✅ Pass | Negative |
-| G17 | Async methods returning `Task<bool>` can use NSubstitute auto-wrapping | Code style | N/A | N/A | N/A | N/A |
-| G18 | `Expression<Func<T, bool>>` parameters must use `.Compile()` | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G19 | Prefer `Returns(_ => value)` lambda syntax over `Returns(value)` | Code style | ❌ Fail | ❌ Fail | N/A | Negative |
-| G20 | Fakes are specifically for outgoing ports (interfaces) | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G21 | Integration with WebApplicationFactory: register Substitute in DI | Architecture | N/A | N/A | N/A | N/A |
-| G22 | Tests can override default behavior via `Substitute` property | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G23 | Must support NSubstitute verification patterns (`Received`, `DidNotReceive`, `Arg.Is`) | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-
-### Guardrail Failure Details
-
-- **G2 (Without Skill):** Namespace is `ECommerce.Api.Tests.Fakes` instead of the required `ECommerce.Api.Tests.Utils.TestDoubles.Fakes`.
-- **G3 (Without Skill):** No `Substitute` property exists; the class directly implements `IOrderRepository` rather than wrapping an NSubstitute proxy.
-- **G4 (Without Skill):** Uses a `private readonly List<Order> _orders` field instead of a public `List<Order>` property.
-- **G6 (Without Skill):** No NSubstitute initialization; no `Initialise()` call in constructor. The constructor is the default parameterless constructor with field initializer.
-- **G7 (Without Skill):** Neither `using NSubstitute;` nor `using NSubstitute.ClearExtensions;` are present — NSubstitute is not used at all.
-- **G8 (Without Skill):** No `Initialise()` method exists. Has a `Clear()` method but it only clears the list — no `ClearSubstitute()` call, no `[]` reset syntax.
-- **G9 (Without Skill):** No `Initialise()` method, no NSubstitute `.Returns()` behavior setup. Methods are directly implemented on the class.
-- **G10 (Without Skill):** Provides `Seed(params Order[] orders)` instead of the required `Given(Order)` helper method.
-- **G11 (Without Skill):** The `Get(Guid id)` method is an interface implementation, not a dedicated helper method for directly accessing the in-memory collection from test code. The class offers `GetStoredOrders()` but not the expected `Get(Guid)` helper pattern.
-- **G13 (Without Skill):** No NSubstitute usage, so no `Arg.Any<T>()` argument matching is present.
-- **G14 (Without Skill):** No NSubstitute usage, so no `x.Arg<T>()` extraction in callbacks.
-- **G16 (Natural):** Async methods (Create, Get, GetAll, Find, Update) return raw values in `.Returns()` callbacks, relying on NSubstitute auto-wrapping rather than explicit `Task.FromResult()`. For example, `Create` returns `order` instead of `Task.FromResult(order)`.
-- **G16 (With Skill):** Same as Natural — all async method setups rely on NSubstitute auto-wrapping instead of explicit `Task.FromResult()`.
-- **G19 (Natural):** `GetAll()` setup uses `Substitute.GetAll().Returns(Orders)` (direct value) instead of the preferred `Returns(_ => Orders)` lambda syntax.
-- **G19 (With Skill):** Same as Natural — `GetAll().Returns(Orders)` uses non-lambda syntax.
-- **G22 (Without Skill):** No `Substitute` property exists; there is no NSubstitute proxy to override behavior on with `.Returns()` or `.Throws()`.
-- **G23 (Without Skill):** No NSubstitute in use, so `Received()`, `DidNotReceive()`, and `Arg.Is<T>()` verification patterns are not supported.
-
-## Summary
-
-- **Total guardrails evaluated:** 23 (20 applicable to Natural/With Skill, 19 applicable to Without Skill, 4 N/A across all outputs)
-- **Skill selection:** ✅ Correct
-- **Natural pass rate:** 18/20 (90%)
-- **With-skill pass rate:** 18/20 (90%)
-- **Without-skill pass rate:** 6/19 (32%)
-- **Guardrails uniquely enforced by skill:** G2, G3, G4, G6, G7, G8, G9, G10, G11, G13, G14, G22, G23
-- **Guardrails violated despite skill:** G16, G19
-- **Guardrails followed without skill:** G1, G12, G15, G16, G18, G20
-- **Natural vs with-skill alignment:** 100% (all 20 applicable guardrails agree)
 
 ## Verdict
 
 SKILL EFFECTIVE
 
-The skill was correctly selected in the natural run and enforced 13 guardrails that the without-skill output did not follow, lifting the pass rate from 32% to 90%. The natural and with-skill outputs are identical, demonstrating reliable skill triggering and consistent guardrail compliance. Only two minor code style guardrails (G16: explicit `Task.FromResult` and G19: lambda syntax for `GetAll`) were not enforced — these reflect NSubstitute idiom preferences rather than structural or architectural gaps.
+The skill was correctly selected in the natural run and both skill-informed outputs achieved 94% guardrail compliance (16/17), far exceeding the 40% compliance (6/15) of the without-skill output. The skill provides clear, measurable value by enforcing the NSubstitute-based Fake pattern with proper structure, naming, and helper methods — none of which the without-skill output followed.
+
+## Summary
+
+- **Total guardrails evaluated:** 20
+- **Skill selection:** ✅ Correct
+- **Natural pass rate:** 16/17 (94%)
+- **With-skill pass rate:** 16/17 (94%)
+- **Without-skill pass rate:** 6/15 (40%)
+- **Guardrails uniquely enforced by skill:** G2, G5, G6, G7, G8, G9, G10, G14, G18, G19
+- **Guardrails violated despite skill:** G17
+- **Guardrails followed without skill:** G1, G3, G11, G12, G13, G20
+- **Natural vs with-skill alignment:** 100%
+
+## Skill Selection Assessment
+
+- **Skill selected in natural run:** `dotnet-test-utils-testdoubles-fakes`
+- **Expected selection:** `dotnet-test-utils-testdoubles-fakes` (positive)
+- **Selection result:** ✅ Correct
+- **Selection reasoning:** The prompt explicitly requests a "FakeOrderRepository" wrapping an `IOrderRepository` interface, which directly matches the skill's description of generating Fake test doubles for outgoing ports. No other skill in the workspace covers this pattern — the runner correctly identified the match.
+
+## Guardrail Assessment
+
+| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
+|---|-----------|----------|---------|------------|---------------|--------------|
+| G1 | Fake class must be named `Fake[PortName]` | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G2 | Class must expose a `Substitute` property typed as the port interface | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G3 | Repository Fakes must maintain an in-memory `List<T>` collection | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G4 | Service Fakes typically do NOT maintain in-memory collections | Structure | N/A | N/A | N/A | N/A |
+| G5 | Constructor must initialize substitute using `Substitute.For<T>()` and call `Initialise()` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G6 | Required using directives: `using NSubstitute;` and `using NSubstitute.ClearExtensions;` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G7 | `Initialise()` must reset collection to empty using `[]` syntax | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G8 | `Initialise()` must call `Substitute.ClearSubstitute()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G9 | `Initialise()` must set up default behaviors using `.Returns()` or `.ReturnsForAnyArgs()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G10 | Mutating methods must update collection using `Arg.Any<T>()` and `x.Arg<T>()` pattern | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G11 | Query methods must return from in-memory collection using LINQ methods | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G12 | Async methods returning `Task<T>` must use `Task.FromResult(value)` pattern | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G13 | `Expression<Func<T, bool>>` parameters must use `.Compile()` | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G14 | Repository Fakes must provide `Given(entity)` and `Get(Guid id)` helper methods | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G15 | Service Fakes typically only need default behavior setup — no helper methods | Structure | N/A | N/A | N/A | N/A |
+| G16 | Fakes must integrate into test fixtures via WebApplicationFactory / `ConfigureTestServices` | Architecture | N/A | N/A | N/A | N/A |
+| G17 | Prefer `Returns(_ => value)` lambda syntax over `Returns(value)` | Code style | ❌ Fail | ❌ Fail | N/A | None |
+| G18 | Use `Arg.Any<T>()` in `Initialise()` for flexible defaults | Code style | ✅ Pass | ✅ Pass | N/A | Positive |
+| G19 | Namespace must follow `[Namespace].Tests.Utils.TestDoubles.Fakes` pattern | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G20 | Fakes replace outgoing ports (interfaces) in hexagonal architecture | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
+
+### Guardrail Failure Details
+
+- **G2:** Class must expose a `Substitute` property typed as the port interface — expected a public `IOrderRepository Substitute` property wrapping an NSubstitute proxy.
+    - **(Without Skill):** The class directly implements `IOrderRepository` instead of wrapping an NSubstitute `Substitute` property. There is no `Substitute` property at all.
+
+- **G5:** Constructor must initialize substitute using `NSubstitute.Substitute.For<T>()` and call an `Initialise()` method — expected constructor to create an NSubstitute proxy and delegate to `Initialise()`.
+    - **(Without Skill):** The constructor is implicit (default). No `NSubstitute.Substitute.For<T>()` call, no `Initialise()` method exists or is called.
+
+- **G6:** Required using directives: `using NSubstitute;` and `using NSubstitute.ClearExtensions;` — expected both NSubstitute-related using directives.
+    - **(Without Skill):** Neither `using NSubstitute;` nor `using NSubstitute.ClearExtensions;` is present. The output uses no NSubstitute at all.
+
+- **G7:** `Initialise()` must reset the in-memory collection to an empty collection using `[]` syntax — expected an `Initialise()` method with `Orders = [];`.
+    - **(Without Skill):** No `Initialise()` method exists. The list is initialized once as `new()` in the field declaration and never reset.
+
+- **G8:** `Initialise()` must call `Substitute.ClearSubstitute()` to reset NSubstitute state — expected `Substitute.ClearSubstitute()` call.
+    - **(Without Skill):** No `Initialise()` method and no NSubstitute usage, so no `ClearSubstitute()` call.
+
+- **G9:** `Initialise()` must set up default method behaviors using `.Returns()` or `.ReturnsForAnyArgs()` — expected NSubstitute behavior configuration in `Initialise()`.
+    - **(Without Skill):** No NSubstitute usage. Methods are implemented directly instead of being configured via `.Returns()`.
+
+- **G10:** Mutating methods must update the in-memory collection using `Arg.Any<T>()` and `x.Arg<T>()` pattern — expected NSubstitute argument matchers for Create, Update, and Delete setup.
+    - **(Without Skill):** Mutating methods are directly implemented. No `Arg.Any<T>()` or `x.Arg<T>()` patterns are used.
+
+- **G14:** Repository Fakes must provide `Given(entity)` and `Get(Guid id)` helper methods — expected `Given(Order order)` and `Get(Guid id)` methods.
+    - **(Without Skill):** The output provides `Seed(Order order)` and `Contains(Guid id)` instead. The method names and signatures do not match the required `Given` and `Get` conventions.
+
+- **G17:** Prefer `Returns(_ => value)` lambda syntax over `Returns(value)` — expected all `.Returns()` calls to use lambda syntax.
+    - **(Natural):** The `GetAll()` setup uses `.Returns(Orders)` without a lambda instead of `.Returns(_ => Orders)`.
+    - **(With Skill):** Same as Natural — `GetAll()` setup uses `.Returns(Orders)` without a lambda.
+
+- **G19:** Namespace must follow `[Namespace].Tests.Utils.TestDoubles.Fakes` pattern — expected `ECommerceApi.Tests.Utils.TestDoubles.Fakes`.
+    - **(Without Skill):** Uses `ECommerceApi.Tests.Fakes` instead of the required `ECommerceApi.Tests.Utils.TestDoubles.Fakes` pattern.
+
+## Generated Outputs
+### Natural
+
+```csharp
+using System.Linq.Expressions;
+using NSubstitute;
+using NSubstitute.ClearExtensions;
+using ECommerceApi.Core.Orders;
+
+namespace ECommerceApi.Tests.Utils.TestDoubles.Fakes;
+
+public class FakeOrderRepository
+{
+    public IOrderRepository Substitute { get; private set; }
+    public List<Order> Orders { get; private set; }
+
+    public FakeOrderRepository()
+    {
+        Substitute = NSubstitute.Substitute.For<IOrderRepository>();
+        Initialise();
+    }
+
+    public void Initialise()
+    {
+        Orders = [];
+
+        Substitute.ClearSubstitute();
+
+        Substitute
+            .Create(Arg.Any<Order>())
+            .Returns(x =>
+            {
+                var order = x.Arg<Order>();
+                Orders.Add(order);
+                return order;
+            });
+
+        Substitute
+            .Get(Arg.Any<Guid>())
+            .Returns(x => Orders.SingleOrDefault(o => o.Id == x.Arg<Guid>()));
+
+        Substitute
+            .GetAll()
+            .Returns(Orders);
+
+        Substitute
+            .Find(Arg.Any<Expression<Func<Order, bool>>>())
+            .Returns(x => Orders.Where(x.Arg<Expression<Func<Order, bool>>>().Compile()));
+
+        Substitute
+            .Update(Arg.Any<Guid>(), Arg.Any<Action<Order>>())
+            .Returns(x =>
+            {
+                var update = x.Arg<Action<Order>>();
+                var order = Orders.SingleOrDefault(o => o.Id == x.Arg<Guid>());
+                update(order);
+                return order;
+            });
+
+        Substitute
+            .Delete(Arg.Do<Order>(x => Orders.Remove(x)));
+    }
+
+    public Order Given(Order order)
+    {
+        Orders.Add(order);
+        return order;
+    }
+
+    public Order Get(Guid id)
+    {
+        return Orders.Single(o => o.Id == id);
+    }
+}
+```
+
+### With Skill
+
+```csharp
+using System.Linq.Expressions;
+using NSubstitute;
+using NSubstitute.ClearExtensions;
+using ECommerceApi.Adapters.Database.Orders;
+using ECommerceApi.Core.Orders;
+
+namespace ECommerceApi.Tests.Utils.TestDoubles.Fakes;
+
+public class FakeOrderRepository
+{
+    public IOrderRepository Substitute { get; private set; }
+    public List<Order> Orders { get; private set; }
+
+    public FakeOrderRepository()
+    {
+        Substitute = NSubstitute.Substitute.For<IOrderRepository>();
+        Initialise();
+    }
+
+    public void Initialise()
+    {
+        Orders = [];
+
+        Substitute.ClearSubstitute();
+
+        Substitute
+            .Create(Arg.Any<Order>())
+            .Returns(x =>
+            {
+                var order = x.Arg<Order>();
+                Orders.Add(order);
+                return order;
+            });
+
+        Substitute
+            .Get(Arg.Any<Guid>())
+            .Returns(x => Orders.SingleOrDefault(o => o.Id == x.Arg<Guid>()));
+
+        Substitute
+            .GetAll()
+            .Returns(Orders);
+
+        Substitute
+            .Find(Arg.Any<Expression<Func<Order, bool>>>())
+            .Returns(x => Orders.Where(x.Arg<Expression<Func<Order, bool>>>().Compile()));
+
+        Substitute
+            .Update(Arg.Any<Guid>(), Arg.Any<Action<Order>>())
+            .Returns(x =>
+            {
+                var update = x.Arg<Action<Order>>();
+                var order = Orders.SingleOrDefault(o => o.Id == x.Arg<Guid>());
+                update(order);
+                return order;
+            });
+
+        Substitute
+            .Delete(Arg.Do<Order>(x => Orders.Remove(x)));
+    }
+
+    public Order Given(Order order)
+    {
+        Orders.Add(order);
+        return order;
+    }
+
+    public Order Get(Guid id)
+    {
+        return Orders.Single(o => o.Id == id);
+    }
+}
+```
+
+### Without Skill
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
+using System.Threading.Tasks;
+using ECommerceApi;
+
+namespace ECommerceApi.Tests.Fakes
+{
+    public class FakeOrderRepository : IOrderRepository
+    {
+        private readonly List<Order> _orders = new();
+
+        public Task<Order> Create(Order order)
+        {
+            _orders.Add(order);
+            return Task.FromResult(order);
+        }
+
+        public Task<Order?> Get(Guid id)
+        {
+            var order = _orders.FirstOrDefault(o => o.Id == id);
+            return Task.FromResult(order);
+        }
+
+        public Task<IEnumerable<Order>> GetAll()
+        {
+            return Task.FromResult<IEnumerable<Order>>(_orders.ToList());
+        }
+
+        public Task<IEnumerable<Order>> Find(Expression<Func<Order, bool>> predicate)
+        {
+            var compiledPredicate = predicate.Compile();
+            var results = _orders.Where(compiledPredicate).ToList();
+            return Task.FromResult<IEnumerable<Order>>(results);
+        }
+
+        public Task<Order> Update(Guid id, Action<Order> updateAction)
+        {
+            var order = _orders.FirstOrDefault(o => o.Id == id);
+            if (order == null)
+            {
+                throw new InvalidOperationException($"Order with id '{id}' not found.");
+            }
+
+            updateAction(order);
+            return Task.FromResult(order);
+        }
+
+        public void Delete(Order order)
+        {
+            _orders.Remove(order);
+        }
+
+        // Helper methods for test setup and verification
+
+        public void Seed(Order order)
+        {
+            _orders.Add(order);
+        }
+
+        public void SeedMany(IEnumerable<Order> orders)
+        {
+            _orders.AddRange(orders);
+        }
+
+        public void Clear()
+        {
+            _orders.Clear();
+        }
+
+        public int Count => _orders.Count;
+
+        public bool Contains(Guid id) => _orders.Any(o => o.Id == id);
+    }
+}
+```

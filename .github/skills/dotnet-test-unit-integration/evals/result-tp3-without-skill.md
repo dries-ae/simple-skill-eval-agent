@@ -1,197 +1,217 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add unit integration tests for the Invoice PATCH endpoint."
+- **Test Prompt:** "Scaffold unit integration tests for deleting an employee in our HrPlatform solution."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 26, 2026
 
 ## Generated Output
 
 ```csharp
+// File: HrPlatform.Tests/Employees/DeleteEmployeeTests.cs
+
+using System;
 using System.Net;
-using System.Net.Http.Json;
+using System.Net.Http;
+using System.Threading.Tasks;
+using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Xunit;
 
-namespace Api.Tests.Integration;
-
-public class PatchInvoiceTests : IClassFixture<WebApplicationFactory<Program>>
+namespace HrPlatform.Tests.Employees
 {
-    private readonly HttpClient _client;
-    private readonly WebApplicationFactory<Program> _factory;
-
-    public PatchInvoiceTests(WebApplicationFactory<Program> factory)
+    public class DeleteEmployeeTests : IClassFixture<WebApplicationFactory<Program>>
     {
-        _factory = factory.WithWebHostBuilder(builder =>
+        private readonly HttpClient _client;
+        private readonly WebApplicationFactory<Program> _factory;
+        private readonly Mock<IEmployeeRepository> _employeeRepositoryMock;
+
+        public DeleteEmployeeTests(WebApplicationFactory<Program> factory)
         {
-            builder.ConfigureServices(services =>
+            _employeeRepositoryMock = new Mock<IEmployeeRepository>();
+
+            _factory = factory.WithWebHostBuilder(builder =>
             {
-                // Replace real dependencies with test doubles as needed
-                // e.g., services.AddScoped<IInvoiceRepository, FakeInvoiceRepository>();
+                builder.ConfigureServices(services =>
+                {
+                    services.AddScoped(_ => _employeeRepositoryMock.Object);
+                });
             });
-        });
-        _client = _factory.CreateClient();
-    }
 
-    [Fact]
-    public async Task PatchInvoice_WithValidPayload_ReturnsOk()
-    {
-        // Arrange
-        var invoiceId = await CreateTestInvoice();
-        var patchPayload = new
+            _client = _factory.CreateClient();
+        }
+
+        [Fact]
+        public async Task Delete_ExistingEmployee_ReturnsNoContent()
         {
-            Description = "Updated description",
-            DueDate = DateTime.UtcNow.AddDays(30)
-        };
+            // Arrange
+            var employeeId = Guid.NewGuid();
+            var existingEmployee = new Employee
+            {
+                Id = employeeId,
+                FirstName = "John",
+                LastName = "Doe",
+                Email = "john.doe@example.com",
+                Department = "Engineering",
+                HireDate = new DateTime(2023, 1, 15)
+            };
 
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchPayload);
+            _employeeRepositoryMock
+                .Setup(r => r.GetByIdAsync(employeeId))
+                .ReturnsAsync(existingEmployee);
 
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            _employeeRepositoryMock
+                .Setup(r => r.DeleteAsync(employeeId))
+                .Returns(Task.CompletedTask);
 
-        var updatedInvoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
-        Assert.NotNull(updatedInvoice);
-        Assert.Equal("Updated description", updatedInvoice.Description);
-    }
+            // Act
+            var response = await _client.DeleteAsync($"/api/employees/{employeeId}");
 
-    [Fact]
-    public async Task PatchInvoice_WithNonExistentId_ReturnsNotFound()
-    {
-        // Arrange
-        var nonExistentId = Guid.NewGuid();
-        var patchPayload = new
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            _employeeRepositoryMock.Verify(r => r.DeleteAsync(employeeId), Times.Once);
+        }
+
+        [Fact]
+        public async Task Delete_NonExistentEmployee_ReturnsNotFound()
         {
-            Description = "Updated description"
-        };
+            // Arrange
+            var employeeId = Guid.NewGuid();
 
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{nonExistentId}", patchPayload);
+            _employeeRepositoryMock
+                .Setup(r => r.GetByIdAsync(employeeId))
+                .ReturnsAsync((Employee?)null);
 
-        // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    }
+            // Act
+            var response = await _client.DeleteAsync($"/api/employees/{employeeId}");
 
-    [Fact]
-    public async Task PatchInvoice_WithInvalidPayload_ReturnsBadRequest()
-    {
-        // Arrange
-        var invoiceId = await CreateTestInvoice();
-        var invalidPayload = new
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            _employeeRepositoryMock.Verify(r => r.DeleteAsync(It.IsAny<Guid>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Delete_InvalidId_ReturnsBadRequest()
         {
-            Amount = -100 // Negative amount should be invalid
-        };
+            // Arrange
+            var invalidId = "not-a-guid";
 
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", invalidPayload);
+            // Act
+            var response = await _client.DeleteAsync($"/api/employees/{invalidId}");
 
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
 
-    [Fact]
-    public async Task PatchInvoice_WithEmptyBody_ReturnsBadRequest()
-    {
-        // Arrange
-        var invoiceId = await CreateTestInvoice();
-
-        // Act
-        var response = await _client.PatchAsJsonAsync<object?>($"/api/invoices/{invoiceId}", null);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task PatchInvoice_UpdatesOnlyProvidedFields()
-    {
-        // Arrange
-        var invoiceId = await CreateTestInvoice();
-        var originalResponse = await _client.GetFromJsonAsync<InvoiceResponse>($"/api/invoices/{invoiceId}");
-
-        var patchPayload = new
+        [Fact]
+        public async Task Delete_WithoutAuthentication_ReturnsUnauthorized()
         {
-            Description = "Only this field changes"
-        };
+            // Arrange
+            var employeeId = Guid.NewGuid();
+            var unauthenticatedClient = _factory.CreateClient();
+            // Remove any auth headers
+            unauthenticatedClient.DefaultRequestHeaders.Authorization = null;
 
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchPayload);
+            // Act
+            var response = await unauthenticatedClient.DeleteAsync($"/api/employees/{employeeId}");
 
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
 
-        var updatedInvoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
-        Assert.NotNull(updatedInvoice);
-        Assert.Equal("Only this field changes", updatedInvoice.Description);
-        Assert.Equal(originalResponse!.Amount, updatedInvoice.Amount); // Unchanged field preserved
-    }
-
-    [Fact]
-    public async Task PatchInvoice_WithInvalidId_ReturnsBadRequest()
-    {
-        // Arrange
-        var patchPayload = new
+        [Fact]
+        public async Task Delete_WithInsufficientPermissions_ReturnsForbidden()
         {
-            Description = "Updated"
-        };
+            // Arrange
+            var employeeId = Guid.NewGuid();
+            // Assuming a helper that creates a client with a read-only role
+            var readOnlyClient = CreateClientWithRole("ReadOnly");
 
-        // Act
-        var response = await _client.PatchAsJsonAsync("/api/invoices/not-a-guid", patchPayload);
+            // Act
+            var response = await readOnlyClient.DeleteAsync($"/api/employees/{employeeId}");
 
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
 
-    [Fact]
-    public async Task PatchInvoice_UpdateStatus_ReturnsOk()
-    {
-        // Arrange
-        var invoiceId = await CreateTestInvoice();
-        var patchPayload = new
+        [Fact]
+        public async Task Delete_WhenRepositoryThrows_ReturnsInternalServerError()
         {
-            Status = "Paid"
-        };
+            // Arrange
+            var employeeId = Guid.NewGuid();
+            var existingEmployee = new Employee
+            {
+                Id = employeeId,
+                FirstName = "Jane",
+                LastName = "Smith",
+                Email = "jane.smith@example.com",
+                Department = "HR",
+                HireDate = new DateTime(2022, 6, 1)
+            };
 
-        // Act
-        var response = await _client.PatchAsJsonAsync($"/api/invoices/{invoiceId}", patchPayload);
+            _employeeRepositoryMock
+                .Setup(r => r.GetByIdAsync(employeeId))
+                .ReturnsAsync(existingEmployee);
 
-        // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            _employeeRepositoryMock
+                .Setup(r => r.DeleteAsync(employeeId))
+                .ThrowsAsync(new InvalidOperationException("Database connection failed"));
 
-        var updatedInvoice = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
-        Assert.NotNull(updatedInvoice);
-        Assert.Equal("Paid", updatedInvoice.Status);
-    }
+            // Act
+            var response = await _client.DeleteAsync($"/api/employees/{employeeId}");
 
-    private async Task<Guid> CreateTestInvoice()
-    {
-        var newInvoice = new
+            // Assert
+            response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        }
+
+        private HttpClient CreateClientWithRole(string role)
         {
-            InvoiceNumber = $"INV-{Guid.NewGuid():N}",
-            Description = "Test invoice",
-            Amount = 250.00m,
-            DueDate = DateTime.UtcNow.AddDays(30),
-            Status = "Draft"
-        };
-
-        var response = await _client.PostAsJsonAsync("/api/invoices", newInvoice);
-        response.EnsureSuccessStatusCode();
-
-        var created = await response.Content.ReadFromJsonAsync<InvoiceResponse>();
-        return created!.Id;
+            // Helper to create a client authenticated with a specific role
+            // In a real implementation, this would configure test auth with the given role claim
+            return _factory.WithWebHostBuilder(builder =>
+            {
+                builder.ConfigureServices(services =>
+                {
+                    // Configure test authentication scheme with the specified role
+                });
+            }).CreateClient();
+        }
     }
 }
+```
 
-public class InvoiceResponse
+### Supporting Types (assumed)
+
+```csharp
+// File: HrPlatform/Employees/Employee.cs
+
+namespace HrPlatform.Employees
 {
-    public Guid Id { get; set; }
-    public string InvoiceNumber { get; set; } = string.Empty;
-    public string Description { get; set; } = string.Empty;
-    public decimal Amount { get; set; }
-    public DateTime DueDate { get; set; }
-    public string Status { get; set; } = string.Empty;
+    public class Employee
+    {
+        public Guid Id { get; set; }
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Department { get; set; } = string.Empty;
+        public DateTime HireDate { get; set; }
+    }
+}
+```
+
+```csharp
+// File: HrPlatform/Employees/IEmployeeRepository.cs
+
+namespace HrPlatform.Employees
+{
+    public interface IEmployeeRepository
+    {
+        Task<Employee?> GetByIdAsync(Guid id);
+        Task DeleteAsync(Guid id);
+    }
 }
 ```

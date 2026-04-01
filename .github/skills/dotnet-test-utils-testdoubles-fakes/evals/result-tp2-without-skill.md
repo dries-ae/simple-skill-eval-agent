@@ -1,104 +1,120 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "How would I set up a fake for our INotificationService interface so I can use it in unit integration tests? The service has two methods: SendEmailAsync(string recipient, string subject, string body) which returns Task<bool>, and ValidateRecipientAsync(string email) which returns Task<bool>. We're using ports and adapters in our HealthCare.Api project and I need this to plug into our existing AppFactory that extends WebApplicationFactory."
+- **Test Prompt:** "How would I set up a Fake for our INotificationService in a healthcare .NET project? The service has async methods SendEmailAsync(string recipient, string message) returning Task<bool> and ValidateRecipientAsync(string recipient) returning Task<bool>. We're using the ports and adapters architecture and NSubstitute for our test doubles."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-### 1. Define the Interface (Port)
-
-First, ensure your outgoing port interface is defined in your domain/application layer:
+### Interface Definition (Port)
 
 ```csharp
-// HealthCare.Api/Ports/INotificationService.cs
-namespace HealthCare.Api.Ports;
+namespace Healthcare.Application.Ports;
 
 public interface INotificationService
 {
-    Task<bool> SendEmailAsync(string recipient, string subject, string body);
-    Task<bool> ValidateRecipientAsync(string email);
+    Task<bool> SendEmailAsync(string recipient, string message);
+    Task<bool> ValidateRecipientAsync(string recipient);
 }
 ```
 
-### 2. Create a Fake Implementation
+### Fake Implementation Using NSubstitute
 
-Create a fake implementation of `INotificationService` in your test project. This gives you full control over the behavior in tests:
+Create a fake wrapper class that encapsulates the NSubstitute mock and provides convenient setup methods for your tests:
 
 ```csharp
-// HealthCare.Api.Tests/Fakes/FakeNotificationService.cs
-namespace HealthCare.Api.Tests.Fakes;
+using NSubstitute;
+using Healthcare.Application.Ports;
 
-public class FakeNotificationService : INotificationService
+namespace Healthcare.Tests.Fakes;
+
+public class FakeNotificationService
 {
-    private readonly List<EmailRecord> _sentEmails = new();
-    private readonly HashSet<string> _validRecipients = new(StringComparer.OrdinalIgnoreCase);
-    private bool _sendEmailResult = true;
-    private bool _validateRecipientResult = true;
+    public INotificationService Instance { get; }
 
-    // Records of sent emails for assertions
-    public IReadOnlyList<EmailRecord> SentEmails => _sentEmails.AsReadOnly();
-
-    public Task<bool> SendEmailAsync(string recipient, string subject, string body)
+    public FakeNotificationService()
     {
-        _sentEmails.Add(new EmailRecord(recipient, subject, body));
-        return Task.FromResult(_sendEmailResult);
+        Instance = Substitute.For<INotificationService>();
+
+        // Set up sensible defaults
+        Instance.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(Task.FromResult(true));
+
+        Instance.ValidateRecipientAsync(Arg.Any<string>())
+            .Returns(Task.FromResult(true));
     }
 
-    public Task<bool> ValidateRecipientAsync(string email)
+    public void SetupSendEmailSuccess(string recipient, string message)
     {
-        if (_validRecipients.Count > 0)
-        {
-            return Task.FromResult(_validRecipients.Contains(email));
-        }
-
-        return Task.FromResult(_validateRecipientResult);
+        Instance.SendEmailAsync(recipient, message)
+            .Returns(Task.FromResult(true));
     }
 
-    // Setup methods for configuring behavior
-    public void SetSendEmailResult(bool result)
+    public void SetupSendEmailFailure(string recipient, string message)
     {
-        _sendEmailResult = result;
+        Instance.SendEmailAsync(recipient, message)
+            .Returns(Task.FromResult(false));
     }
 
-    public void SetValidateRecipientResult(bool result)
+    public void SetupSendEmailFailureForAll()
     {
-        _validateRecipientResult = result;
+        Instance.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(Task.FromResult(false));
     }
 
-    public void AddValidRecipient(string email)
+    public void SetupValidateRecipientSuccess(string recipient)
     {
-        _validRecipients.Add(email);
+        Instance.ValidateRecipientAsync(recipient)
+            .Returns(Task.FromResult(true));
     }
 
-    public void Reset()
+    public void SetupValidateRecipientFailure(string recipient)
     {
-        _sentEmails.Clear();
-        _validRecipients.Clear();
-        _sendEmailResult = true;
-        _validateRecipientResult = true;
+        Instance.ValidateRecipientAsync(recipient)
+            .Returns(Task.FromResult(false));
+    }
+
+    public void SetupSendEmailThrows<TException>(string recipient, string message)
+        where TException : Exception, new()
+    {
+        Instance.SendEmailAsync(recipient, message)
+            .Returns<bool>(_ => throw new TException());
+    }
+
+    public async Task VerifySendEmailWasCalled(string recipient, string message)
+    {
+        await Instance.Received(1).SendEmailAsync(recipient, message);
+    }
+
+    public async Task VerifySendEmailWasNotCalled()
+    {
+        await Instance.DidNotReceive().SendEmailAsync(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    public async Task VerifyValidateRecipientWasCalled(string recipient)
+    {
+        await Instance.Received(1).ValidateRecipientAsync(recipient);
     }
 }
-
-public record EmailRecord(string Recipient, string Subject, string Body);
 ```
 
-### 3. Register the Fake in Your AppFactory
+### Registering the Fake in a Test Fixture
 
-Update your existing `AppFactory` (which extends `WebApplicationFactory<Program>`) to replace the real `INotificationService` registration with the fake:
+If you are using `WebApplicationFactory` for integration-style tests, register the fake in your test fixture:
 
 ```csharp
-// HealthCare.Api.Tests/AppFactory.cs
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Healthcare.Application.Ports;
+using Healthcare.Tests.Fakes;
 
-namespace HealthCare.Api.Tests;
+namespace Healthcare.Tests;
 
-public class AppFactory : WebApplicationFactory<Program>
+public class TestFixture : WebApplicationFactory<Program>
 {
     public FakeNotificationService FakeNotificationService { get; } = new();
 
@@ -106,148 +122,87 @@ public class AppFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureServices(services =>
         {
-            // Remove the real INotificationService registration
+            // Remove the real registration
             var descriptor = services.SingleOrDefault(
                 d => d.ServiceType == typeof(INotificationService));
 
             if (descriptor != null)
-            {
                 services.Remove(descriptor);
-            }
 
-            // Register the fake as a singleton
-            services.AddSingleton<INotificationService>(FakeNotificationService);
+            // Register the fake
+            services.AddSingleton<INotificationService>(FakeNotificationService.Instance);
         });
     }
 }
 ```
 
-### 4. Use in Tests
-
-Now you can use the fake in your integration tests:
+### Usage in a Test
 
 ```csharp
-// HealthCare.Api.Tests/NotificationTests.cs
-using System.Net;
-using System.Net.Http.Json;
 using Xunit;
+using Healthcare.Tests.Fakes;
 
-namespace HealthCare.Api.Tests;
+namespace Healthcare.Tests;
 
-public class NotificationTests : IClassFixture<AppFactory>
+public class NotificationTests : IClassFixture<TestFixture>
 {
-    private readonly AppFactory _factory;
+    private readonly TestFixture _fixture;
     private readonly HttpClient _client;
 
-    public NotificationTests(AppFactory factory)
+    public NotificationTests(TestFixture fixture)
     {
-        _factory = factory;
-        _client = factory.CreateClient();
+        _fixture = fixture;
+        _client = fixture.CreateClient();
     }
 
     [Fact]
     public async Task SendNotification_WithValidRecipient_ReturnsSuccess()
     {
         // Arrange
-        _factory.FakeNotificationService.SetValidateRecipientResult(true);
-        _factory.FakeNotificationService.SetSendEmailResult(true);
+        var recipient = "doctor@hospital.com";
+        var message = "Patient lab results are ready.";
 
-        var request = new
-        {
-            Recipient = "user@example.com",
-            Subject = "Test",
-            Body = "Hello"
-        };
+        _fixture.FakeNotificationService.SetupValidateRecipientSuccess(recipient);
+        _fixture.FakeNotificationService.SetupSendEmailSuccess(recipient, message);
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/notifications/send", request);
+        var response = await _client.PostAsJsonAsync("/api/notifications", new
+        {
+            Recipient = recipient,
+            Message = message
+        });
 
         // Assert
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Single(_factory.FakeNotificationService.SentEmails);
-        Assert.Equal("user@example.com", _factory.FakeNotificationService.SentEmails[0].Recipient);
+        response.EnsureSuccessStatusCode();
+        await _fixture.FakeNotificationService.VerifySendEmailWasCalled(recipient, message);
     }
 
     [Fact]
-    public async Task SendNotification_WhenSendFails_ReturnsBadRequest()
+    public async Task SendNotification_WithInvalidRecipient_ReturnsBadRequest()
     {
         // Arrange
-        _factory.FakeNotificationService.SetSendEmailResult(false);
+        var recipient = "invalid-email";
+        var message = "Test message";
 
-        var request = new
-        {
-            Recipient = "user@example.com",
-            Subject = "Test",
-            Body = "Hello"
-        };
+        _fixture.FakeNotificationService.SetupValidateRecipientFailure(recipient);
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/notifications/send", request);
+        var response = await _client.PostAsJsonAsync("/api/notifications", new
+        {
+            Recipient = recipient,
+            Message = message
+        });
 
         // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
+        await _fixture.FakeNotificationService.VerifySendEmailWasNotCalled();
     }
 }
 ```
 
-### Alternative: Using NSubstitute
+### Summary
 
-If you prefer using a mocking library instead of a hand-rolled fake, you can use NSubstitute:
-
-```csharp
-// Install NSubstitute NuGet package first
-// dotnet add package NSubstitute
-
-using NSubstitute;
-
-public class AppFactory : WebApplicationFactory<Program>
-{
-    public INotificationService NotificationServiceMock { get; } = Substitute.For<INotificationService>();
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder.ConfigureServices(services =>
-        {
-            var descriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(INotificationService));
-
-            if (descriptor != null)
-            {
-                services.Remove(descriptor);
-            }
-
-            services.AddSingleton(NotificationServiceMock);
-        });
-    }
-}
-```
-
-Then in tests:
-
-```csharp
-[Fact]
-public async Task SendNotification_WithValidRecipient_ReturnsSuccess()
-{
-    // Arrange
-    _factory.NotificationServiceMock
-        .ValidateRecipientAsync(Arg.Any<string>())
-        .Returns(true);
-
-    _factory.NotificationServiceMock
-        .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
-        .Returns(true);
-
-    var request = new { Recipient = "user@example.com", Subject = "Test", Body = "Hello" };
-
-    // Act
-    var response = await _client.PostAsJsonAsync("/api/notifications/send", request);
-
-    // Assert
-    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    await _factory.NotificationServiceMock
-        .Received(1)
-        .SendEmailAsync("user@example.com", "Test", "Hello");
-}
-```
-
-Both approaches work well with ports and adapters. The hand-rolled fake gives you more explicit control and is easier to debug, while NSubstitute is more concise for simple scenarios. Choose whichever fits your team's conventions.
+- **`FakeNotificationService`** wraps an NSubstitute mock of `INotificationService` and provides helper methods for setting up return values and verifying calls.
+- Default behavior returns `true` for both methods so tests only need to configure the cases they care about.
+- The fake is registered in the DI container via the `TestFixture`, replacing the real adapter implementation.
+- This follows the ports and adapters pattern: the `INotificationService` is an outgoing port, the real implementation is an adapter, and the fake substitutes it during testing.

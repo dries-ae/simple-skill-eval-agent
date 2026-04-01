@@ -2,16 +2,16 @@
 
 **Overall verdict: SKILL EFFECTIVE**
 
-All four test prompts (three positive, one negative) confirmed the skill is effective. The skill was correctly selected in every case, and guardrail compliance with the skill (91.7%–100%) vastly exceeded compliance without it (13.6%–16.7%), demonstrating the skill's critical role in enforcing the project's unit integration test conventions.
+All four test prompts returned a verdict of SKILL EFFECTIVE. The skill consistently enforces the ports-and-adapters unit integration test patterns with high compliance (88–94.7%) when applied, compared to 12–18% without the skill. The negative test prompt was also correctly handled, with the skill not being selected in favor of the more appropriate `dotnet-test-integration`.
 
 ### Skill Selection Summary
 
 | Test Prompt | Expected Selection | Actual Selection | Result |
 |---|---|---|---|
-| TP1 — `Patient POST create endpoint` | `dotnet-test-unit-integration` | `dotnet-test-unit-integration` | ✅ Correct |
-| TP2 — `Appointment GET by ID and GET all` | `dotnet-test-unit-integration` | `dotnet-test-unit-integration` | ✅ Correct |
-| TP3 — `Invoice PATCH endpoint (brief)` | `dotnet-test-unit-integration` | `dotnet-test-unit-integration` | ✅ Correct |
-| TP4 — `FakeInvoiceRepository creation` | NOT `dotnet-test-unit-integration` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
+| TP1 — `POST /api/appointments/ endpoint tests` | `dotnet-test-unit-integration` | `dotnet-test-unit-integration` | ✅ Correct |
+| TP2 — `GET /api/products/{id} endpoint tests` | `dotnet-test-unit-integration` | `dotnet-test-unit-integration` | ✅ Correct |
+| TP3 — `DELETE employee scaffold tests` | `dotnet-test-unit-integration` | `dotnet-test-unit-integration` | ✅ Correct |
+| TP4 — `PostgreSQL repository adapter Testcontainers tests` | NOT `dotnet-test-unit-integration` | `dotnet-test-integration` | ✅ Correct |
 
 **Skill selection accuracy: 4/4 (100%)**
 
@@ -19,24 +19,25 @@ All four test prompts (three positive, one negative) confirmed the skill is effe
 
 | Test Prompt | Natural | With Skill | Without Skill | Skill Delta |
 |---|---|---|---|---|
-| TP1 — `Patient POST create endpoint` | 22/22 (100%) | **22/22 (100%)** | 3/22 (13.6%) | +86.4% |
-| TP2 — `Appointment GET by ID and GET all` | 21/22 (95.5%) | **21/22 (95.5%)** | 3/22 (13.6%) | +81.9% |
-| TP3 — `Invoice PATCH endpoint (brief)` | 23/24 (95.8%) | **22/24 (91.7%)** | 4/24 (16.7%) | +75.0% |
-| TP4 — `FakeInvoiceRepository creation` | N/A | **N/A** | N/A | N/A |
+| TP1 — `POST /api/appointments/ endpoint tests` | 15/17 (88%) | **15/17 (88%)** | 3/17 (18%) | +70% |
+| TP2 — `GET /api/products/{id} endpoint tests` | 15/17 (88%) | **15/17 (88%)** | 2/17 (12%) | +76% |
+| TP3 — `DELETE employee scaffold tests` | 18/19 (94.7%) | **18/19 (94.7%)** | 3/18 (16.7%) | +78% |
+| TP4 — `PostgreSQL repository adapter Testcontainers tests` | 0/0 (N/A) | **15/17 (88.2%)** | 0/0 (N/A) | N/A |
 
 ### Key Findings
 
-- **Skill selection:** Perfect accuracy across all cases. The skill was correctly triggered for all three positive prompts (explicit test class requests) and correctly NOT triggered for the negative prompt (Fake class generation), which was routed to `dotnet-test-utils-testdoubles-fakes` instead.
+- **Skill selection:** The skill was correctly triggered for all three positive prompts covering POST, GET, and DELETE endpoints, and correctly NOT triggered for the negative prompt requesting Testcontainers-based repository adapter tests. The runner clearly distinguished between in-memory API testing (`dotnet-test-unit-integration`) and real infrastructure testing (`dotnet-test-integration`).
 
-- **Natural vs with-skill alignment:** Very high — 100% for TP1 and TP2, 95.8% for TP3. The natural run (where the skill is selected automatically) produces output nearly identical in compliance to the forced with-skill run, confirming that skill selection reliably activates the full set of guardrails.
+- **Natural vs with-skill alignment:** Natural and with-skill outputs achieved identical guardrail compliance across all three positive test prompts (100% alignment for TP1, TP2, and TP3). This indicates that when the skill is naturally selected, it produces the same quality of output as when explicitly forced.
 
 - **Strongest guardrail impact areas:**
-  - **Naming conventions (G1–G3):** File paths, class names, and method names consistently follow the prescribed patterns only with the skill active.
-  - **Test infrastructure (G4–G7, G9, G23):** ApiFixture, RequestHelper, Fake initialization, and auth control patterns are never followed without the skill.
-  - **Test data patterns (G11, G13):** TestDataBuilders with `.Random`/`.With()` and `Fake.Given()` pre-population are exclusively skill-enforced.
-  - **Assertion conventions (G12, G14):** Validation extension methods and NSubstitute interaction verification are almost never used without the skill.
-  - **NSubstitute patterns (G21):** Proper `.Substitute` property access and argument matching conventions require the skill.
+  - Class/method naming conventions (G2, G4) — consistently enforced by skill, never followed without it
+  - Constructor pattern with ApiFixture, ITestOutputHelper, Fake initialization (G5, G6) — without skill, outputs use WebApplicationFactory directly
+  - RequestHelper usage for HTTP calls (G8) — without skill, outputs use raw HttpClient calls
+  - Validation extension methods and FluentAssertions prohibition (G10, G11) — without skill, inline assertions are used throughout
+  - TestDataBuilder `.Random.With(...).Build()` pattern (G13) — without skill, test data is constructed manually with hardcoded values
+  - Namespace and file structure conventions (G1, G19) — without skill, standard .NET test project naming is used instead
 
-- **Without-skill divergence:** Without the skill, outputs consistently default to generic xUnit patterns — `IClassFixture<WebApplicationFactory>`, direct `HttpClient` usage, inline test data, raw FluentAssertions, no Fake infrastructure, and non-standard naming. Only basic patterns (AAA comments, auth scenarios, `[Fact]`/`async Task`) are sometimes followed without the skill.
+- **Without-skill divergence:** Without the skill, outputs consistently default to generic xUnit patterns: `WebApplicationFactory<Program>` instead of `ApiFixture`, raw `HttpClient` calls instead of `RequestHelper`, Moq or raw NSubstitute instead of Fake wrappers with `.Initialise()`, inline FluentAssertions/Assert instead of validation extensions, manually constructed test objects instead of TestDataBuilders, and standard naming conventions instead of the domain-specific `{Entity}_{HttpAction}` patterns. The only guardrails consistently followed without the skill were the AAA pattern (G9) and, in some cases, scenario coverage (G15) and test ordering (G17).
 
-Detailed per-test-prompt results including full guardrail assessments and skill selection details are available in the `summary-detail-tp{n}.md` files.
+Detailed per-test-prompt results including full guardrail assessments and generated outputs are available in the `conclusion-tp{n}.md` files.

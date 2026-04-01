@@ -1,21 +1,21 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add unit integration tests for the Invoice PATCH endpoint."
+- **Test Prompt:** "Scaffold unit integration tests for deleting an employee in our HrPlatform solution."
 - **Mode:** Natural
 - **Skill selected:** `dotnet-test-unit-integration`
 - **Skill applied:** `dotnet-test-unit-integration`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 26, 2026
 
 ## Skill Selection Reasoning
 
-The prompt explicitly asks to "Add unit integration tests" for a specific HTTP endpoint (PATCH). This directly matches the `dotnet-test-unit-integration` skill, which provides "guidelines for implementing Unit Integration Tests for .NET APIs using the ports and adapters (hexagonal) architecture." No other skill is a better fit:
+The prompt explicitly asks to "scaffold unit integration tests" for a specific domain action (deleting an employee). This maps directly to the `dotnet-test-unit-integration` skill, which provides "guidelines for implementing Unit Integration Tests for .NET APIs using the ports and adapters (hexagonal) architecture." No other skill is a closer match:
 
 - `dotnet-dev-handler` and `dotnet-dev-http-controller` are about production code, not tests.
-- `dotnet-test-utils-*` skills are about test utilities (builders, fakes, validation methods), not about the tests themselves.
-- `skill-evals` and `agent-customization` are unrelated to test implementation.
+- `dotnet-test-utils-*` skills are about test utilities (builders, fakes, validation methods), not the tests themselves.
+- `dotnet-test-integration` is for integration tests against real infrastructure, not unit integration tests with fakes.
 
-The `dotnet-test-unit-integration` skill is the clear and obvious match for this prompt.
+The `dotnet-test-unit-integration` skill is the clear and direct match for this prompt.
 
 ## Generated Output
 
@@ -27,180 +27,143 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using NSubstitute.ReturnsExtensions;
 using Xunit.Abstractions;
-using InvoiceApi.Core.Invoices;
-using InvoiceApi.Tests.Utils;
-using InvoiceApi.Tests.Utils.TestData.Builders;
-using InvoiceApi.Tests.Utils.Validation;
+using HrPlatform.Core.Employees;
+using HrPlatform.Tests.Utils;
+using HrPlatform.Tests.Utils.TestData.Builders;
+using HrPlatform.Tests.Utils.Validation;
 
-namespace InvoiceApi.Tests.Unit.Integration.Invoices;
+namespace HrPlatform.Tests.Unit.Integration.Employees;
 
 [Collection(ApiCollectionFixture.Identifier)]
-public class Invoice_Patch
+public class Employee_Delete
 {
     private readonly ApiFixture _fixture;
     private readonly ITestOutputHelper _output;
     private readonly RequestHelper _requestHelper;
 
-    private readonly Invoice _givenInvoice;
+    private readonly Employee _givenEmployee;
 
-    public Invoice_Patch(ApiFixture fixture, ITestOutputHelper output)
+    public Employee_Delete(ApiFixture fixture, ITestOutputHelper output)
     {
         _fixture = fixture;
         _output = output;
 
-        _fixture.FakeInvoiceRepository.Initialise();
+        _fixture.FakeEmployeeRepository.Initialise();
 
-        _givenInvoice = _fixture.FakeInvoiceRepository
-            .Given(InvoiceBuilder.Random.Build());
+        _givenEmployee = _fixture.FakeEmployeeRepository
+            .Given(EmployeeBuilder.Random.Build());
 
-        _requestHelper = new RequestHelper(_output, _fixture.HttpClient, "/api/invoices/");
-        _requestHelper.AuthorizeHttpClient(_givenInvoice.OwnerId, UserRole.User.ToString());
+        _requestHelper = new RequestHelper(_output, _fixture.HttpClient, "/api/employees/");
+        _requestHelper.AuthorizeHttpClient(_givenEmployee.Id, UserRole.Admin.ToString());
     }
 
     [Fact]
-    public async Task Patch_Invoice_UpdatesInvoice()
+    public async Task Delete_Employee_DeletesEmployee()
     {
-        // Arrange
-        var request = InvoicePatchDtoBuilder.Random.Build();
-
         // Act
-        var response = await _requestHelper.PatchAsync<InvoiceDto>(request, _givenInvoice.Id, HttpStatusCode.OK);
+        await _requestHelper.DeleteAsync(_givenEmployee.Id, HttpStatusCode.NoContent);
 
         // Assert
-        var updatedInvoice = _fixture.FakeInvoiceRepository.Get(response.Id);
-
-        _fixture.FakeInvoiceRepository.Substitute
-            .Received(1).Get(_givenInvoice.Id);
-        _fixture.FakeInvoiceRepository.Substitute
-            .Received(1).Update(Arg.Is<Invoice>(x => x.ValidateContent(request)));
-
-        response.Should().BeEquivalentTo(updatedInvoice);
+        _fixture.FakeEmployeeRepository.Substitute
+            .Received(1).Delete(_givenEmployee.Id);
     }
 
     [Fact]
-    public async Task Patch_Invoice_ForUnknownId_ReturnsNotFound()
+    public async Task Delete_Employee_ForUnknownId_ReturnsNotFound()
     {
         // Arrange
-        var request = InvoicePatchDtoBuilder.Random.Build();
         var unknownId = Guid.NewGuid();
 
-        _fixture.FakeInvoiceRepository.Substitute
+        _fixture.FakeEmployeeRepository.Substitute
             .Get(unknownId)
             .ReturnsNull();
 
         // Act
-        var response = await _requestHelper.PatchAsync<ProblemDetails>(request, unknownId, HttpStatusCode.NotFound);
+        var response = await _requestHelper.DeleteAsync<ProblemDetails>(unknownId, HttpStatusCode.NotFound);
 
         // Assert
-        _fixture.FakeInvoiceRepository.Substitute
+        _fixture.FakeEmployeeRepository.Substitute
             .Received(1).Get(unknownId);
-        _fixture.FakeInvoiceRepository.Substitute
-            .DidNotReceive().Update(Arg.Any<Invoice>());
+        _fixture.FakeEmployeeRepository.Substitute
+            .DidNotReceive().Delete(Arg.Any<Guid>());
 
         response.ValidateNotFound(
             "No resource found with provided GUID",
-            $"PATCH /api/invoices/{unknownId}");
+            $"DELETE /api/employees/{unknownId}");
     }
 
     [Fact]
-    public async Task Patch_Invoice_WithoutRequiredProperties_ReturnsBadRequest()
+    public async Task Delete_Employee_ForInvalidId_ReturnsNotFound()
     {
-        // Arrange
-        var request = new {};
-
         // Act
-        var response = await _requestHelper.PatchAsync<ValidationProblemDetails>(request, _givenInvoice.Id, HttpStatusCode.BadRequest);
+        await _requestHelper.DeleteAsync("InvalidId", HttpStatusCode.NotFound);
 
         // Assert
-        _fixture.FakeInvoiceRepository.Substitute
-            .DidNotReceive().Update(Arg.Any<Invoice>());
+        _fixture.FakeEmployeeRepository.Substitute
+            .DidNotReceive().Delete(Arg.Any<Guid>());
     }
 
     [Fact]
-    public async Task Patch_Invoice_WithInvalidData_ReturnsBadRequest()
+    public async Task Delete_Employee_RepositoryError_ReturnsInternalServerError()
     {
         // Arrange
-        var request = InvoicePatchDtoBuilder.Random
-            .With(x => x.Amount = -1)
-            .Build();
-
-        // Act
-        var response = await _requestHelper.PatchAsync<ValidationProblemDetails>(request, _givenInvoice.Id, HttpStatusCode.BadRequest);
-
-        // Assert
-        _fixture.FakeInvoiceRepository.Substitute
-            .DidNotReceive().Update(Arg.Any<Invoice>());
-
-        response.ValidateBadRequest("Invalid invoice amount");
-    }
-
-    [Fact]
-    public async Task Patch_Invoice_RepositoryError_ReturnsInternalServerError()
-    {
-        // Arrange
-        var request = InvoicePatchDtoBuilder.Random.Build();
-
-        _fixture.FakeInvoiceRepository.Substitute
-            .Update(Arg.Any<Invoice>())
+        _fixture.FakeEmployeeRepository.Substitute
+            .Delete(_givenEmployee.Id)
             .Throws(new Exception("Database error"));
 
         // Act
-        await _requestHelper.PatchAsync(request, _givenInvoice.Id, HttpStatusCode.InternalServerError);
+        await _requestHelper.DeleteAsync(_givenEmployee.Id, HttpStatusCode.InternalServerError);
     }
 
     [Fact]
-    public async Task Patch_Invoice_WithoutAuthentication_ReturnsUnauthorized()
+    public async Task Delete_Employee_WithoutAuthentication_ReturnsUnauthorized()
     {
         // Arrange
         _requestHelper.RemoveAuthorization();
-        var request = InvoicePatchDtoBuilder.Random.Build();
 
         // Act
-        await _requestHelper.PatchAsync(request, _givenInvoice.Id, HttpStatusCode.Unauthorized);
+        await _requestHelper.DeleteAsync(_givenEmployee.Id, HttpStatusCode.Unauthorized);
 
         // Assert
-        _fixture.FakeInvoiceRepository.Substitute
-            .DidNotReceive().Update(Arg.Any<Invoice>());
+        _fixture.FakeEmployeeRepository.Substitute
+            .DidNotReceive().Delete(Arg.Any<Guid>());
     }
 
     [Fact]
-    public async Task Patch_Invoice_ForDifferentUser_ReturnsForbidden()
+    public async Task Delete_Employee_AsUser_ReturnsForbidden()
+    {
+        // Arrange
+        _requestHelper.RemoveAuthorization();
+        _requestHelper.AuthorizeHttpClient(_givenEmployee.Id, UserRole.User.ToString());
+
+        // Act
+        await _requestHelper.DeleteAsync(_givenEmployee.Id, HttpStatusCode.Forbidden);
+
+        // Assert
+        _fixture.FakeEmployeeRepository.Substitute
+            .DidNotReceive().Delete(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task Delete_Employee_ForDifferentUser_ReturnsForbidden()
     {
         // Arrange
         var differentUserId = Guid.NewGuid();
         _requestHelper.RemoveAuthorization();
         _requestHelper.AuthorizeHttpClient(differentUserId);
 
-        var request = InvoicePatchDtoBuilder.Random.Build();
-
         // Act
-        var response = await _requestHelper.PatchAsync<ProblemDetails>(request, _givenInvoice.Id, HttpStatusCode.Forbidden);
+        var response = await _requestHelper.DeleteAsync<ProblemDetails>(_givenEmployee.Id, HttpStatusCode.Forbidden);
 
         // Assert
-        _fixture.FakeInvoiceRepository.Substitute
-            .Received(1).Get(_givenInvoice.Id);
-        _fixture.FakeInvoiceRepository.Substitute
-            .DidNotReceive().Update(Arg.Any<Invoice>());
+        _fixture.FakeEmployeeRepository.Substitute
+            .Received(1).Get(_givenEmployee.Id);
+        _fixture.FakeEmployeeRepository.Substitute
+            .DidNotReceive().Delete(Arg.Any<Guid>());
 
         response.ValidateForbidden(
             "Resource with provided GUID is not accessible for the current user",
-            $"PATCH /api/invoices/{_givenInvoice.Id}");
-    }
-
-    [Fact]
-    public async Task Patch_Invoice_ForInvalidId_ReturnsNotFound()
-    {
-        // Arrange
-        var request = InvoicePatchDtoBuilder.Random.Build();
-
-        // Act
-        await _requestHelper.PatchAsync(request, "InvalidId", HttpStatusCode.NotFound);
-
-        // Assert
-        _fixture.FakeInvoiceRepository.Substitute
-            .DidNotReceive().Get(Arg.Any<Guid>());
-        _fixture.FakeInvoiceRepository.Substitute
-            .DidNotReceive().Update(Arg.Any<Invoice>());
+            $"DELETE /api/employees/{_givenEmployee.Id}");
     }
 }
 ```

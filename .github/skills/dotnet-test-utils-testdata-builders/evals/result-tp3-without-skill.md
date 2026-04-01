@@ -1,28 +1,13 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add a builder for Employee. We don't have an EmployeeFactory yet."
+- **Test Prompt:** "Add a TestDataBuilder for Employee."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** 2026-03-24
+- **Generated at:** March 25, 2026
 
 ## Generated Output
-
-```csharp
-public class Employee
-{
-    public int Id { get; set; }
-    public string FirstName { get; set; }
-    public string LastName { get; set; }
-    public string Email { get; set; }
-    public string Department { get; set; }
-    public string JobTitle { get; set; }
-    public DateTime HireDate { get; set; }
-    public decimal Salary { get; set; }
-    public bool IsActive { get; set; }
-}
-```
 
 ```csharp
 public class EmployeeBuilder
@@ -33,7 +18,8 @@ public class EmployeeBuilder
     private string _email = "john.doe@example.com";
     private string _department = "Engineering";
     private string _jobTitle = "Software Developer";
-    private DateTime _hireDate = new DateTime(2023, 1, 15);
+    private DateTime _dateOfBirth = new DateTime(1990, 1, 15);
+    private DateTime _hireDate = new DateTime(2020, 6, 1);
     private decimal _salary = 75000m;
     private bool _isActive = true;
 
@@ -73,6 +59,12 @@ public class EmployeeBuilder
         return this;
     }
 
+    public EmployeeBuilder WithDateOfBirth(DateTime dateOfBirth)
+    {
+        _dateOfBirth = dateOfBirth;
+        return this;
+    }
+
     public EmployeeBuilder WithHireDate(DateTime hireDate)
     {
         _hireDate = hireDate;
@@ -101,32 +93,37 @@ public class EmployeeBuilder
             Email = _email,
             Department = _department,
             JobTitle = _jobTitle,
+            DateOfBirth = _dateOfBirth,
             HireDate = _hireDate,
             Salary = _salary,
             IsActive = _isActive
         };
     }
+
+    public static EmployeeBuilder Default() => new EmployeeBuilder();
+
+    public static implicit operator Employee(EmployeeBuilder builder) => builder.Build();
 }
 ```
 
-### Usage Examples
+### Usage Example
 
 ```csharp
-// Default employee
-var employee = new EmployeeBuilder().Build();
+// Build with all defaults
+var employee = EmployeeBuilder.Default().Build();
 
-// Customized employee
-var manager = new EmployeeBuilder()
+// Customize specific properties
+var manager = EmployeeBuilder.Default()
     .WithFirstName("Jane")
     .WithLastName("Smith")
-    .WithEmail("jane.smith@example.com")
-    .WithDepartment("Management")
     .WithJobTitle("Engineering Manager")
+    .WithDepartment("Engineering")
     .WithSalary(120000m)
     .Build();
 
-// Inactive employee
-var formerEmployee = new EmployeeBuilder()
-    .WithIsActive(false)
-    .Build();
+// Using implicit conversion
+Employee intern = EmployeeBuilder.Default()
+    .WithJobTitle("Intern")
+    .WithSalary(35000m)
+    .WithHireDate(DateTime.Today);
 ```

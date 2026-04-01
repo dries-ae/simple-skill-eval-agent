@@ -1,11 +1,11 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Generate a TestDataBuilder for the `Invoice` entity with properties Id (Guid), Amount (decimal), IssuedDate (DateTime), and CustomerId (Guid). It should support fluent `With` methods and a `Build()` method."
+- **Test Prompt:** "I need a TestDataBuilder for my Invoice entity so I can fluently configure test instances with .WithCustomerId() and .WithAmount() methods. The builder should extend a generic base class and include a static Default preset."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
@@ -13,21 +13,36 @@
 public class Invoice
 {
     public Guid Id { get; set; }
-    public decimal Amount { get; set; }
-    public DateTime IssuedDate { get; set; }
     public Guid CustomerId { get; set; }
+    public decimal Amount { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
+```
 
-public class InvoiceBuilder
+```csharp
+public abstract class TestDataBuilder<T>
+{
+    protected abstract T Build();
+
+    public T Create() => Build();
+
+    public static implicit operator T(TestDataBuilder<T> builder) => builder.Build();
+}
+```
+
+```csharp
+public class InvoiceBuilder : TestDataBuilder<Invoice>
 {
     private Guid _id = Guid.NewGuid();
-    private decimal _amount = 100.00m;
-    private DateTime _issuedDate = DateTime.UtcNow;
     private Guid _customerId = Guid.NewGuid();
+    private decimal _amount = 100.00m;
+    private DateTime _createdAt = DateTime.UtcNow;
 
-    public InvoiceBuilder WithId(Guid id)
+    public static InvoiceBuilder Default => new InvoiceBuilder();
+
+    public InvoiceBuilder WithCustomerId(Guid customerId)
     {
-        _id = id;
+        _customerId = customerId;
         return this;
     }
 
@@ -37,26 +52,26 @@ public class InvoiceBuilder
         return this;
     }
 
-    public InvoiceBuilder WithIssuedDate(DateTime issuedDate)
+    public InvoiceBuilder WithId(Guid id)
     {
-        _issuedDate = issuedDate;
+        _id = id;
         return this;
     }
 
-    public InvoiceBuilder WithCustomerId(Guid customerId)
+    public InvoiceBuilder WithCreatedAt(DateTime createdAt)
     {
-        _customerId = customerId;
+        _createdAt = createdAt;
         return this;
     }
 
-    public Invoice Build()
+    protected override Invoice Build()
     {
         return new Invoice
         {
             Id = _id,
+            CustomerId = _customerId,
             Amount = _amount,
-            IssuedDate = _issuedDate,
-            CustomerId = _customerId
+            CreatedAt = _createdAt
         };
     }
 }
@@ -65,9 +80,16 @@ public class InvoiceBuilder
 ### Usage Example
 
 ```csharp
-var invoice = new InvoiceBuilder()
+// Using the Default preset
+var invoice = InvoiceBuilder.Default.Create();
+
+// Fluently configuring specific properties
+var customInvoice = InvoiceBuilder.Default
+    .WithCustomerId(Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"))
     .WithAmount(250.50m)
-    .WithIssuedDate(new DateTime(2026, 1, 15))
-    .WithCustomerId(Guid.Parse("ab12cd34-ef56-7890-ab12-cd34ef567890"))
-    .Build();
+    .Create();
+
+// Using implicit conversion
+Invoice anotherInvoice = InvoiceBuilder.Default
+    .WithAmount(999.99m);
 ```

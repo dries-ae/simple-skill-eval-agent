@@ -1,48 +1,52 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Set up a ProductFactory."
+- **Test Prompt:** "Set up a factory for Employee"
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-testdata-factories`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
 ```csharp
 using Bogus;
-using TodoApi.Core.Products;
+using TodoApi.Core.Employees;
 
 namespace TodoApi.Tests.Utils.TestData.Factories;
 
-public static class ProductFactory
+public static class EmployeeFactory
 {
-    private static readonly Faker<Product> Generator = new Faker<Product>()
+    private static readonly Faker<Employee> Generator = new Faker<Employee>()
         .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
-        .RuleFor(x => x.Name, faker => faker.Commerce.ProductName())
-        .RuleFor(x => x.Description, faker => faker.Rant.Review())
-        .RuleFor(x => x.Price, faker => faker.Random.Decimal(1, 1000))
-        .RuleFor(x => x.Category, faker => faker.Commerce.Categories(1)[0])
-        .RuleFor(x => x.InStock, faker => faker.Random.Bool())
-        .RuleFor(x => x.CreationDate, faker =>
+        .RuleFor(x => x.FirstName, faker => faker.Person.FirstName)
+        .RuleFor(x => x.LastName, faker => faker.Person.LastName)
+        .RuleFor(x => x.Email, faker => faker.Person.Email)
+        .RuleFor(x => x.Phone, faker => faker.Phone.PhoneNumber())
+        .RuleFor(x => x.Department, faker => faker.Commerce.Department())
+        .RuleFor(x => x.JobTitle, faker => faker.Name.JobTitle())
+        .RuleFor(x => x.HireDate, faker =>
         {
-            var dt = faker.Date.Recent();
+            var dt = faker.Date.Past();
             return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
-        });
+        })
+        .RuleFor(x => x.IsActive, faker => faker.Random.Bool());
 
-    public static Product Default
+    public static Employee Default
         => new()
         {
             Id = new Guid("55555555-eeee-eeee-eeee-555555555555"),
-            Name = "Default Product Name",
-            Description = "Default Product Description",
-            Price = 9.99m,
-            Category = "Default Category",
-            InStock = true,
-            CreationDate = new DateTime()
+            FirstName = "Default Employee FirstName",
+            LastName = "Default Employee LastName",
+            Email = "test@employee.com",
+            Phone = "+1234567890",
+            Department = "Default Department",
+            JobTitle = "Default JobTitle",
+            HireDate = new DateTime(),
+            IsActive = true
         };
 
-    public static Product Random
+    public static Employee Random
         => Generator.Generate();
 }
 ```

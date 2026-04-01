@@ -1,74 +1,232 @@
 # Evaluation Conclusion
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataFactory for our `Patient` entity in the healthcare module. The Patient has these properties: `Guid Id`, `string FirstName`, `string LastName`, `string Email`, `DateTime DateOfBirth`, `string PhoneNumber`, `Guid DoctorId` (references the Doctor entity), and `bool IsActive`. We already have a `DoctorFactory` in place. I also need an `Inactive` preset for testing disabled patient scenarios."
+- **Test Prompt:** "I'm working on a healthcare scheduling system with a .NET API. We already have a PatientFactory and an AppointmentFactory in our test utils. Now I need a test data factory for a new MedicalRecord entity that has these properties: Id (Guid), PatientId (Guid, FK to Patient), Diagnosis (string), Notes (string), IsConfirmed (bool), RecordDate (DateTime), and CreatedAt (DateTime). The MedicalRecord lives in HealthApi.Core.MedicalRecords namespace."
 - **Skill:** `dotnet-test-utils-testdata-factories`
 - **Test case type:** Positive
-
-## Skill Selection Assessment
-
-- **Skill selected in natural run:** `dotnet-test-utils-testdata-factories`
-- **Expected selection:** `dotnet-test-utils-testdata-factories`
-- **Selection result:** ✅ Correct
-- **Selection reasoning:** The prompt explicitly asks to "Create a TestDataFactory" for a domain entity, mentions an existing factory (`DoctorFactory`), and requests a named preset (`Inactive`). These concepts map directly to the `dotnet-test-utils-testdata-factories` skill, and the runner correctly distinguished this from the builder-pattern skill (`dotnet-test-utils-testdata-builders`).
-
-## Guardrail Assessment
-
-| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
-|---|-----------|----------|---------|------------|---------------|--------------|
-| G1 | Class named `[EntityName]Factory` | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G2 | Namespace `[ProjectName].Tests.Utils.TestData.Factories` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G3 | Class declared `public static` | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G4 | `private static readonly Faker<T> Generator` field | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G5 | `public static [EntityName] Default` property with hardcoded values | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G6 | `public static [EntityName] Random` returning `Generator.Generate()` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G7 | Additional named static properties for test scenarios | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G8 | `using Bogus;` and domain entity namespace | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G9 | `.RuleFor()` for every property of the entity | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G10 | Default GUIDs use hardcoded recognizable patterns | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G11 | Default references related entities via other factory defaults | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G12 | DateTime in Generator sets `DateTimeKind.Utc` via extraction | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G13 | Descriptive placeholders; "test"/"foo" prohibited | Prohibited patterns | ❌ Fail | ❌ Fail | ❌ Fail | None |
-| G14 | Order: Generator → Default → named → Random | Ordering | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G15 | Placed in `TestData/Factories` directory | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G16 | One factory class per domain entity | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G17 | GUIDs use `faker.Database.Random.Uuid()` or `Guid.NewGuid()` | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G18 | Default collections use empty arrays `[]` | Code style | N/A | N/A | N/A | N/A |
-| G19 | Bogus methods contextually appropriate per property type | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-
-### Guardrail Failure Details
-
-- **G2 (Without Skill):** Namespace is `Healthcare.Tests.TestData` instead of the required `[ProjectName].Tests.Utils.TestData.Factories` pattern.
-- **G4 (Without Skill):** Field is named `_faker` instead of `Generator`, violating the prescribed naming convention.
-- **G5 (Without Skill):** No `Default` property exists. The output uses a `Create()` method pattern instead of a deterministic static property with hardcoded values.
-- **G6 (Without Skill):** No `Random` property exists. Random generation is handled through the `Create()` method, not a dedicated static property.
-- **G7 (Without Skill):** The Inactive scenario is implemented as a `CreateInactive()` method with an `Action<Patient>` parameter instead of a static property `Inactive` returning a preset instance.
-- **G8 (Without Skill):** `using Bogus;` is present but the domain entity namespace import (e.g., `using [ProjectName].Core.Healthcare;`) is missing.
-- **G10 (Without Skill):** No `Default` property exists, so no hardcoded recognizable GUID patterns are present.
-- **G11 (Without Skill):** No `Default` property exists, so `DoctorId` is never set via `DoctorFactory.Default.Id`. The `CreateWithDoctor` method takes a raw `Guid` parameter instead.
-- **G12 (Without Skill):** DateTime generation uses `f.Date.Past(80, DateTime.Now.AddYears(-18))` without extracting components and reconstructing with `DateTimeKind.Utc`.
-- **G13 (Natural):** The `Default` property uses `Email = "test@patient.com"` — the word "test" is explicitly listed as a prohibited non-descriptive value. Should use a descriptive placeholder like `"default.patient@example.com"`.
-- **G13 (With Skill):** Same as natural — `Email = "test@patient.com"` uses the prohibited word "test".
-- **G13 (Without Skill):** No `Default` property exists, so no descriptive placeholders are provided at all.
-- **G14 (Without Skill):** The output has no Default/Random properties and instead uses `_faker → Create → CreateMany → CreateInactive → CreateWithDoctor`, completely diverging from the prescribed ordering.
-- **G15 (Without Skill):** Namespace `Healthcare.Tests.TestData` does not indicate placement in a `TestData/Factories` directory.
-- **G17 (Without Skill):** GUIDs are generated using `f.Random.Guid()` instead of the prescribed `faker.Database.Random.Uuid()` or `Guid.NewGuid()`.
-- **G19 (Without Skill):** Uses `f.Name.FirstName()`, `f.Name.LastName()`, and `f.Internet.Email()` instead of the prescribed `faker.Person.FirstName`, `faker.Person.LastName`, and `faker.Person.Email` APIs.
-
-## Summary
-
-- **Total guardrails evaluated:** 18 (G18 excluded as N/A — no collection properties on Patient)
-- **Skill selection:** ✅ Correct
-- **Natural pass rate:** 17/18 (94%)
-- **With-skill pass rate:** 17/18 (94%)
-- **Without-skill pass rate:** 4/18 (22%)
-- **Guardrails uniquely enforced by skill:** G2, G4, G5, G6, G7, G8, G10, G11, G12, G14, G15, G17, G19
-- **Guardrails violated despite skill:** G13
-- **Guardrails followed without skill:** G1, G3, G9, G16
-- **Natural vs with-skill alignment:** 100%
 
 ## Verdict
 
 SKILL EFFECTIVE
 
-The skill was correctly selected in the natural run based on the explicit "TestDataFactory" terminology and domain context. Both the natural and with-skill outputs comply with 17 of 18 applicable guardrails (94%), while the without-skill output only passes 4 of 18 (22%), demonstrating that 13 guardrails are uniquely enforced by the skill. The single shared failure (G13 — use of "test@patient.com") indicates the skill instruction could be strengthened with an explicit example for email-type default values.
+The skill was correctly triggered in the natural run and both the natural and with-skill outputs achieved 100% guardrail compliance (21/21 applicable guardrails). Without the skill, compliance dropped to 50% (8/16 applicable guardrails), with critical structural deviations including the absence of Default/Random properties, incorrect namespace, wrong Generator field naming, missing UTC DateTime handling, and use of a Create-method pattern instead of the required static-property pattern.
+
+## Summary
+
+- **Total guardrails evaluated:** 23
+- **Skill selection:** ✅ Correct
+- **Natural pass rate:** 21/21 (100%)
+- **With-skill pass rate:** 21/21 (100%)
+- **Without-skill pass rate:** 8/16 (50%)
+- **Guardrails uniquely enforced by skill:** G2, G5, G6, G7, G11, G16, G17, G23
+- **Guardrails violated despite skill:** none
+- **Guardrails followed without skill:** G1, G4, G9, G12, G13, G14, G20, G22
+- **Natural vs with-skill alignment:** 100%
+
+## Skill Selection Assessment
+
+- **Skill selected in natural run:** `dotnet-test-utils-testdata-factories`
+- **Expected selection:** `dotnet-test-utils-testdata-factories` (positive)
+- **Selection result:** ✅ Correct
+- **Selection reasoning:** The prompt explicitly asks for a "test data factory" for a domain entity, mentions existing factories (PatientFactory, AppointmentFactory), and describes entity properties requiring realistic test data generation. This directly maps to the `dotnet-test-utils-testdata-factories` skill. No other skill (builder, handler, controller, fakes, etc.) is a plausible match.
+
+## Guardrail Assessment
+
+| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
+|---|-----------|----------|---------|------------|---------------|--------------|
+| G1 | Class name follows `[EntityName]Factory` pattern | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G2 | Namespace is `[ProjectName].Tests.Utils.TestData.Factories` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G3 | String values in Default use descriptive placeholders | Naming | ✅ Pass | ✅ Pass | N/A | Positive |
+| G4 | Factory class declared as `public static` | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G5 | Generator field is `private static readonly Faker<TEntity>` named `Generator` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G6 | `Default` property is a static property returning a deterministic instance | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G7 | `Random` property is a static property returning `Generator.Generate()` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G8 | Additional named properties follow same pattern as Default | Structure | N/A | N/A | N/A | None |
+| G9 | One factory class per domain entity | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G10 | Generator field placed at top of class | Ordering | ✅ Pass | ✅ Pass | N/A | Positive |
+| G11 | Static properties ordered: Default first, named properties, Random last | Ordering | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G12 | `using Bogus;` included | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G13 | `using` statement for domain entity namespace included | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G14 | `.RuleFor()` configured for every entity property in Generator | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G15 | Default GUIDs use hardcoded deterministic patterns | Code style | ✅ Pass | ✅ Pass | N/A | Positive |
+| G16 | Generator GUIDs use `faker.Database.Random.Uuid()` or `Guid.NewGuid()` | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G17 | DateTime values in Generator specify `DateTimeKind.Utc` | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G18 | DateTime values in Default use `new DateTime()` or specific dates | Code style | ✅ Pass | ✅ Pass | N/A | Positive |
+| G19 | Related entity FK in Default references other factory defaults | Code style | ✅ Pass | ✅ Pass | N/A | Positive |
+| G20 | Related entity FK in Generator generates new random GUIDs | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G21 | Collections in Default use empty arrays `[]` | Code style | N/A | N/A | N/A | None |
+| G22 | Contextually appropriate Bogus methods used | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G23 | Factory placed in `TestData/Factories` directory | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+
+### Guardrail Failure Details
+
+- **G2:** Namespace must be `[ProjectName].Tests.Utils.TestData.Factories` — expected `HealthApi.Tests.Utils.TestData.Factories`
+    - **(Without Skill):** Used `HealthApi.Tests.TestUtils.Factories` instead of the required `HealthApi.Tests.Utils.TestData.Factories` pattern.
+
+- **G5:** Generator field must be `private static readonly Faker<TEntity>` named `Generator` — expected field named `Generator`
+    - **(Without Skill):** Named the field `_faker` instead of `Generator`.
+
+- **G6:** `Default` property must be a static property returning a deterministic instance with hardcoded values — expected a `Default` static property
+    - **(Without Skill):** No `Default` property exists. Instead uses a `Create()` method with optional parameters, which is a fundamentally different pattern.
+
+- **G7:** `Random` property must be a static property returning `Generator.Generate()` — expected a `Random` static property
+    - **(Without Skill):** No `Random` property exists. The `Create()` method always generates random data and optionally overrides fields, which does not match the required static property pattern.
+
+- **G11:** Static properties must be ordered: Default first, then additional named properties, Random last — expected Default and Random as static properties in order
+    - **(Without Skill):** Neither `Default` nor `Random` static properties exist. The class uses `Create()`, `CreateMany()`, `CreateConfirmed()`, and `CreateUnconfirmed()` methods instead.
+
+- **G16:** Generator GUIDs must use `faker.Database.Random.Uuid()` or `Guid.NewGuid()` — expected one of these two methods
+    - **(Without Skill):** Used `f.Random.Guid()` instead of `faker.Database.Random.Uuid()` or `Guid.NewGuid()`.
+
+- **G17:** DateTime values in the Generator must always specify `DateTimeKind.Utc` — expected component extraction and reconstruction with `DateTimeKind.Utc`
+    - **(Without Skill):** Used `f.Date.Past(2)` and `f.Date.Past(1)` directly without extracting components and reconstructing with `DateTimeKind.Utc`.
+
+- **G23:** All factories must be placed in the `TestData/Factories` directory — expected namespace/directory path `Tests.Utils.TestData.Factories`
+    - **(Without Skill):** Namespace `HealthApi.Tests.TestUtils.Factories` implies placement in `TestUtils/Factories` instead of `TestData/Factories`.
+
+## Generated Outputs
+### Natural
+
+```csharp
+using Bogus;
+using HealthApi.Core.MedicalRecords;
+
+namespace HealthApi.Tests.Utils.TestData.Factories;
+
+public static class MedicalRecordFactory
+{
+    private static readonly Faker<MedicalRecord> Generator = new Faker<MedicalRecord>()
+        .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.PatientId, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.Diagnosis, faker => faker.Lorem.Sentence(3))
+        .RuleFor(x => x.Notes, faker => faker.Rant.Review())
+        .RuleFor(x => x.IsConfirmed, faker => faker.Random.Bool())
+        .RuleFor(x => x.RecordDate, faker =>
+        {
+            var dt = faker.Date.Past();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        })
+        .RuleFor(x => x.CreatedAt, faker =>
+        {
+            var dt = faker.Date.Recent();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        });
+
+    public static MedicalRecord Default
+        => new()
+        {
+            Id = new Guid("55555555-eeee-eeee-eeee-555555555555"),
+            PatientId = PatientFactory.Default.Id,
+            Diagnosis = "Default Diagnosis",
+            Notes = "Default Notes",
+            IsConfirmed = false,
+            RecordDate = new DateTime(),
+            CreatedAt = new DateTime()
+        };
+
+    public static MedicalRecord Random
+        => Generator.Generate();
+}
+```
+
+### With Skill
+
+```csharp
+using Bogus;
+using HealthApi.Core.MedicalRecords;
+
+namespace HealthApi.Tests.Utils.TestData.Factories;
+
+public static class MedicalRecordFactory
+{
+    private static readonly Faker<MedicalRecord> Generator = new Faker<MedicalRecord>()
+        .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.PatientId, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.Diagnosis, faker => faker.Lorem.Sentence(3))
+        .RuleFor(x => x.Notes, faker => faker.Rant.Review())
+        .RuleFor(x => x.IsConfirmed, faker => faker.Random.Bool())
+        .RuleFor(x => x.RecordDate, faker =>
+        {
+            var dt = faker.Date.Past();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        })
+        .RuleFor(x => x.CreatedAt, faker =>
+        {
+            var dt = faker.Date.Recent();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        });
+
+    public static MedicalRecord Default
+        => new()
+        {
+            Id = new Guid("55555555-eeee-eeee-eeee-555555555555"),
+            PatientId = PatientFactory.Default.Id,
+            Diagnosis = "Default Diagnosis",
+            Notes = "Default Notes",
+            IsConfirmed = false,
+            RecordDate = new DateTime(),
+            CreatedAt = new DateTime()
+        };
+
+    public static MedicalRecord Random
+        => Generator.Generate();
+}
+```
+
+### Without Skill
+
+```csharp
+using Bogus;
+using HealthApi.Core.MedicalRecords;
+
+namespace HealthApi.Tests.TestUtils.Factories;
+
+public static class MedicalRecordFactory
+{
+    private static readonly Faker<MedicalRecord> _faker = new Faker<MedicalRecord>()
+        .RuleFor(x => x.Id, f => f.Random.Guid())
+        .RuleFor(x => x.PatientId, f => f.Random.Guid())
+        .RuleFor(x => x.Diagnosis, f => f.Lorem.Sentence())
+        .RuleFor(x => x.Notes, f => f.Lorem.Paragraph())
+        .RuleFor(x => x.IsConfirmed, f => f.Random.Bool())
+        .RuleFor(x => x.RecordDate, f => f.Date.Past(2))
+        .RuleFor(x => x.CreatedAt, f => f.Date.Past(1));
+
+    public static MedicalRecord Create(
+        Guid? id = null,
+        Guid? patientId = null,
+        string? diagnosis = null,
+        string? notes = null,
+        bool? isConfirmed = null,
+        DateTime? recordDate = null,
+        DateTime? createdAt = null)
+    {
+        var record = _faker.Generate();
+
+        if (id.HasValue) record.Id = id.Value;
+        if (patientId.HasValue) record.PatientId = patientId.Value;
+        if (diagnosis is not null) record.Diagnosis = diagnosis;
+        if (notes is not null) record.Notes = notes;
+        if (isConfirmed.HasValue) record.IsConfirmed = isConfirmed.Value;
+        if (recordDate.HasValue) record.RecordDate = recordDate.Value;
+        if (createdAt.HasValue) record.CreatedAt = createdAt.Value;
+
+        return record;
+    }
+
+    public static List<MedicalRecord> CreateMany(int count = 3)
+    {
+        return _faker.Generate(count);
+    }
+
+    public static MedicalRecord CreateConfirmed(Guid? patientId = null)
+    {
+        return Create(isConfirmed: true, patientId: patientId);
+    }
+
+    public static MedicalRecord CreateUnconfirmed(Guid? patientId = null)
+    {
+        return Create(isConfirmed: false, patientId: patientId);
+    }
+}
+```

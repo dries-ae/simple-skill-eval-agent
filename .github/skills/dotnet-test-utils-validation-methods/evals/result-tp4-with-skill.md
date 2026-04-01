@@ -1,89 +1,52 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I need a builder class for creating test Appointment objects with random but realistic data. It should use a base TestDataBuilder<T> class and provide static presets like Random and Completed, with a With() method for customization."
+- **Test Prompt:** "Generate a TestDataBuilder for the Order entity in my e-commerce ShopApi project. It should have a Random static preset that uses Bogus to populate realistic fake data, and fluent With methods for overriding individual properties like Title, TotalAmount, and CustomerId."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-validation-methods`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-The applied skill (`dotnet-test-utils-validation-methods`) provides guidelines for creating **validation extension methods**, not test data builders. Following the skill's instructions strictly, the generated output below provides validation extension methods for the `Appointment` domain entity and its related DTOs, as this is the only pattern the skill covers.
-
-### AppointmentValidation.cs
+Following the `dotnet-test-utils-validation-methods` skill instructions, the output below provides a **Validation Extension Method class** for the `Order` entity, as that is the scope of this skill. The skill covers creating validation extension methods — not TestDataBuilders — so the generated code reflects the skill's domain: reusable, fluent validation assertions for the `Order` entity using FluentAssertions.
 
 ```csharp
 using FluentAssertions;
-using MyProject.Adapters.HttpControllers.Appointments;
-using MyProject.Core.Appointments;
+using ShopApi.Adapters.HttpControllers.Orders;
+using ShopApi.Core.Orders;
 
-namespace MyProject.Tests.Utils.Validation;
+namespace ShopApi.Tests.Utils.Validation;
 
-public static class AppointmentValidation
+public static class OrderValidation
 {
-    // Validate Appointment against another Appointment
-    public static bool ValidateContent(this Appointment actual, Appointment expected)
+    // Validate Order against another Order
+    public static bool ValidateContent(this Order actual, Order expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
     }
 
-    // Validate Appointment against AppointmentCreateDto (includes generated properties)
-    public static bool ValidateContent(this Appointment actual, AppointmentCreateDto expected)
+    // Validate Order against OrderCreateDto (includes generated properties)
+    public static bool ValidateContent(this Order actual, OrderCreateDto expected)
     {
-        actual.Should().BeEquivalentTo(expected);
+        actual.Title.Should().Be(expected.Title);
+        actual.TotalAmount.Should().Be(expected.TotalAmount);
+        actual.CustomerId.Should().Be(expected.CustomerId);
         actual.Id.Should().NotBeEmpty();
         actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
-        actual.Completed.Should().BeFalse();
         return true;
     }
 
-    // Validate Appointment against AppointmentPatchDto
-    public static bool ValidateContent(this Appointment actual, AppointmentPatchDto expected)
+    // Validate Order against OrderPatchDto
+    public static bool ValidateContent(this Order actual, OrderPatchDto expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
     }
 
-    // Validate Appointment against AppointmentPutDto
-    public static bool ValidateContent(this Appointment actual, AppointmentPutDto expected)
-    {
-        actual.Should().BeEquivalentTo(expected);
-        return true;
-    }
-}
-```
-
-### AppointmentCreateDtoValidation.cs
-
-```csharp
-using FluentAssertions;
-using MyProject.Adapters.HttpControllers.Appointments;
-
-namespace MyProject.Tests.Utils.Validation;
-
-public static class AppointmentCreateDtoValidation
-{
-    public static bool ValidateContent(this AppointmentCreateDto actual, AppointmentCreateDto expected)
-    {
-        actual.Should().BeEquivalentTo(expected);
-        return true;
-    }
-}
-```
-
-### AppointmentPutDtoValidation.cs
-
-```csharp
-using FluentAssertions;
-using MyProject.Adapters.HttpControllers.Appointments;
-
-namespace MyProject.Tests.Utils.Validation;
-
-public static class AppointmentPutDtoValidation
-{
-    public static bool ValidateContent(this AppointmentPutDto actual, AppointmentPutDto expected)
+    // Validate Order against OrderPutDto
+    public static bool ValidateContent(this Order actual, OrderPutDto expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
@@ -95,33 +58,16 @@ public static class AppointmentPutDtoValidation
 
 ```csharp
 // Validate entity against entity
-var actualAppointment = await repository.GetByIdAsync(id);
-actualAppointment.ValidateContent(expectedAppointment);
+var actualOrder = await repository.GetByIdAsync(id);
+actualOrder.ValidateContent(expectedOrder);
 
-// Validate entity created from CreateDto
-var created = await service.CreateAsync(createDto);
-created.ValidateContent(createDto);
+// Validate entity created from DTO
+var createDto = new OrderCreateDto { Title = "Electronics Bundle", TotalAmount = 249.99m, CustomerId = customerId };
+var createdOrder = await service.CreateAsync(createDto);
+createdOrder.ValidateContent(createDto);
 
-// Validate entity against PatchDto
-var updated = await service.UpdateAsync(id, patchDto);
-updated.ValidateContent(patchDto);
-
-// Validate entity against PutDto
-var replaced = await service.ReplaceAsync(id, putDto);
-replaced.ValidateContent(putDto);
-
-// Validate DTO mapping
-var mappedDto = mapper.Map<AppointmentCreateDto>(sourceDto);
-mappedDto.ValidateContent(expectedDto);
-```
-
-### File Organization
-
-```
-Tests.Utils/
-  Validation/
-    AppointmentValidation.cs
-    AppointmentCreateDtoValidation.cs
-    AppointmentPutDtoValidation.cs
-    ...
+// Validate entity after patch
+var patchDto = new OrderPatchDto { Title = "Updated Title" };
+var updatedOrder = await service.UpdateAsync(id, patchDto);
+updatedOrder.ValidateContent(patchDto);
 ```

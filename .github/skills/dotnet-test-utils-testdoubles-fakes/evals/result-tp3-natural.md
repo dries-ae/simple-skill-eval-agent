@@ -1,92 +1,157 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I'm working on an HR management system (HrPlatform.Api) and I already have FakeEmployeeRepository and FakePayrollService set up in our test doubles. Now I need to add a fake for ILeaveRequestRepository — it follows the standard repository pattern with the usual CRUD operations. Can you generate it?"
+- **Test Prompt:** "I'm working on an HR management system using hexagonal architecture. We already have the IEmployeeRepository port and the AppFixture with WebApplicationFactory wired up. I need to add a fake for the employee repository so our unit integration tests can run against an in-memory substitute."
 - **Mode:** Natural
 - **Skill selected:** `dotnet-test-utils-testdoubles-fakes`
 - **Skill applied:** `dotnet-test-utils-testdoubles-fakes`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Skill Selection Reasoning
 
-The prompt explicitly asks to generate a **Fake** for an **ILeaveRequestRepository** interface — a test double wrapping a repository port. The user mentions existing fakes (`FakeEmployeeRepository`, `FakePayrollService`) and a ports-and-adapters style .NET solution. This maps directly to the **dotnet-test-utils-testdoubles-fakes** skill, which provides guidelines for generating Fake classes that wrap NSubstitute mocks around outgoing port interfaces (repositories and services) for use in automated tests. No other skill is a closer match:
+The prompt explicitly asks for a **fake** for an **outgoing port** (`IEmployeeRepository`) in a **hexagonal architecture** .NET solution, to be used with a **WebApplicationFactory**-based test fixture for **unit integration tests**. This maps directly to the `dotnet-test-utils-testdoubles-fakes` skill, which is specifically about generating Fake test doubles that wrap NSubstitute mocks to replace outgoing ports in a ports-and-adapters architecture. Other skills considered:
 
-- `dotnet-test-utils-testdata-builders` / `dotnet-test-utils-testdata-factories` deal with constructing test data, not test doubles.
-- `dotnet-test-unit-integration` covers test class structure, not the fakes themselves.
-- `dotnet-dev-handler` / `dotnet-dev-http-controller` cover production code, not test infrastructure.
+- `dotnet-test-unit-integration` — covers writing the tests themselves, not creating the fake infrastructure.
+- `dotnet-test-utils-testdata-builders` / `dotnet-test-utils-testdata-factories` — about constructing test data objects, not test doubles.
+- `dotnet-test-utils-validation-methods` — about assertion helpers, not fakes.
+- `dotnet-dev-handler` / `dotnet-dev-http-controller` — about production code, not test utilities.
+
+The `dotnet-test-utils-testdoubles-fakes` skill is the clear and unambiguous match.
 
 ## Generated Output
+
+### FakeEmployeeRepository
 
 ```csharp
 using System.Linq.Expressions;
 using NSubstitute;
 using NSubstitute.ClearExtensions;
-using HrPlatform.Api.Adapters.Database.LeaveRequests;
-using HrPlatform.Api.Core.LeaveRequests;
+using HrManagement.Core.Employees;
 
-namespace HrPlatform.Api.Tests.Utils.TestDoubles.Fakes;
+namespace HrManagement.Tests.Utils.TestDoubles.Fakes;
 
-public class FakeLeaveRequestRepository
+public class FakeEmployeeRepository
 {
-    public ILeaveRequestRepository Substitute { get; private set; }
-    public List<LeaveRequest> LeaveRequests { get; private set; }
+    public IEmployeeRepository Substitute { get; private set; }
+    public List<Employee> Employees { get; private set; }
 
-    public FakeLeaveRequestRepository()
+    public FakeEmployeeRepository()
     {
-        Substitute = NSubstitute.Substitute.For<ILeaveRequestRepository>();
+        Substitute = NSubstitute.Substitute.For<IEmployeeRepository>();
         Initialise();
     }
 
     public void Initialise()
     {
-        LeaveRequests = [];
+        Employees = [];
 
         Substitute.ClearSubstitute();
 
         Substitute
-            .Create(Arg.Any<LeaveRequest>())
+            .Create(Arg.Any<Employee>())
             .Returns(x =>
             {
-                var leaveRequest = x.Arg<LeaveRequest>();
-                LeaveRequests.Add(leaveRequest);
-                return leaveRequest;
+                var employee = x.Arg<Employee>();
+                Employees.Add(employee);
+                return employee;
             });
 
         Substitute
             .Get(Arg.Any<Guid>())
-            .Returns(x => LeaveRequests.SingleOrDefault(lr => lr.Id == x.Arg<Guid>()));
+            .Returns(x => Employees.SingleOrDefault(e => e.Id == x.Arg<Guid>()));
 
         Substitute
             .GetAll()
-            .Returns(LeaveRequests);
+            .Returns(Employees);
 
         Substitute
-            .Find(Arg.Any<Expression<Func<LeaveRequest, bool>>>())
-            .Returns(x => LeaveRequests.Where(x.Arg<Expression<Func<LeaveRequest, bool>>>().Compile()));
+            .Find(Arg.Any<Expression<Func<Employee, bool>>>())
+            .Returns(x => Employees.Where(x.Arg<Expression<Func<Employee, bool>>>().Compile()));
 
         Substitute
-            .Update(Arg.Any<Guid>(), Arg.Any<Action<LeaveRequest>>())
+            .Update(Arg.Any<Guid>(), Arg.Any<Action<Employee>>())
             .Returns(x =>
             {
-                var update = x.Arg<Action<LeaveRequest>>();
-                var leaveRequest = LeaveRequests.SingleOrDefault(lr => lr.Id == x.Arg<Guid>());
-                update(leaveRequest);
-                return leaveRequest;
+                var update = x.Arg<Action<Employee>>();
+                var employee = Employees.SingleOrDefault(e => e.Id == x.Arg<Guid>());
+                update(employee);
+                return employee;
             });
 
         Substitute
-            .Delete(Arg.Do<LeaveRequest>(x => LeaveRequests.Remove(x)));
+            .Delete(Arg.Do<Employee>(x => Employees.Remove(x)));
     }
 
-    public LeaveRequest Given(LeaveRequest leaveRequest)
+    public Employee Given(Employee employee)
     {
-        LeaveRequests.Add(leaveRequest);
-        return leaveRequest;
+        Employees.Add(employee);
+        return employee;
     }
 
-    public LeaveRequest Get(Guid id)
+    public Employee Get(Guid id)
     {
-        return LeaveRequests.Single(lr => lr.Id == id);
+        return Employees.Single(e => e.Id == id);
+    }
+}
+```
+
+### AppFixture Integration
+
+Register the fake in the existing `AppFixture` (or `AppFactory`):
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using HrManagement.Core.Employees;
+using HrManagement.Tests.Utils.TestDoubles.Fakes;
+
+public class AppFactory : WebApplicationFactory<IApiMarker>
+{
+    public FakeEmployeeRepository FakeEmployeeRepository { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll(typeof(IEmployeeRepository));
+            services.AddSingleton<IEmployeeRepository>(_ =>
+                FakeEmployeeRepository.Substitute);
+        });
+    }
+}
+```
+
+### Usage in Tests
+
+```csharp
+public class EmployeeTests
+{
+    private readonly ApiFixture _fixture;
+
+    public EmployeeTests(ApiFixture fixture)
+    {
+        _fixture = fixture;
+        _fixture.FakeEmployeeRepository.Initialise();
+    }
+
+    [Fact]
+    public async Task Example_Test()
+    {
+        // Arrange - seed test data via the fake
+        var employee = _fixture.FakeEmployeeRepository.Given(new Employee
+        {
+            Id = Guid.NewGuid(),
+            FirstName = "Jane",
+            LastName = "Doe"
+        });
+
+        // Act - call the API endpoint
+        var response = await _httpClient.GetAsync($"/employees/{employee.Id}");
+
+        // Assert - verify the response and interactions
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }
 ```

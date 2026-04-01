@@ -2,16 +2,16 @@
 
 **Overall verdict: SKILL EFFECTIVE**
 
-All four test prompts — three positive and one negative — produced a SKILL EFFECTIVE verdict. The skill was correctly selected for every positive prompt and correctly not selected for the negative prompt, achieving 100% skill selection accuracy. With-skill outputs consistently passed the vast majority of guardrails while without-skill outputs diverged fundamentally, producing hand-rolled fakes instead of the required NSubstitute-based pattern.
+All four test prompts (three positive, one negative) returned a SKILL EFFECTIVE verdict. The skill was correctly selected in every positive case and correctly not selected for the negative case, achieving 100% selection accuracy. With-skill guardrail compliance ranged from 94–100% on positive prompts, dramatically outperforming without-skill outputs (12.5–40%).
 
 ### Skill Selection Summary
 
 | Test Prompt | Expected Selection | Actual Selection | Result |
 |---|---|---|---|
-| TP1 — `FakeOrderRepository (detailed CRUD)` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
-| TP2 — `FakeNotificationService (service + WAF)` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
-| TP3 — `FakeLeaveRequestRepository (vague CRUD)` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
-| TP4 — `Order builder class (negative)` | NOT `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+| TP1 — `Create FakeOrderRepository for IOrderRepository` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
+| TP2 — `Set up Fake for INotificationService` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
+| TP3 — `Add fake for employee repository` | `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdoubles-fakes` | ✅ Correct |
+| TP4 — `Write TestDataBuilder for Order entity` | NOT `dotnet-test-utils-testdoubles-fakes` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
 
 **Skill selection accuracy: 4/4 (100%)**
 
@@ -19,23 +19,24 @@ All four test prompts — three positive and one negative — produced a SKILL E
 
 | Test Prompt | Natural | With Skill | Without Skill | Skill Delta |
 |---|---|---|---|---|
-| TP1 — `FakeOrderRepository (detailed CRUD)` | 18/20 (90%) | **18/20 (90%)** | 6/19 (32%) | +58% |
-| TP2 — `FakeNotificationService (service + WAF)` | 15/15 (100%) | **15/15 (100%)** | 2/15 (13%) | +87% |
-| TP3 — `FakeLeaveRequestRepository (vague CRUD)` | 21/21 (100%) | **21/21 (100%)** | 4/19 (21.1%) | +78.9% |
-| TP4 — `Order builder class (negative)` | N/A | **20/21 (95.2%)** | N/A | N/A |
+| TP1 — `Create FakeOrderRepository for IOrderRepository` | 16/17 (94%) | **16/17 (94%)** | 6/15 (40%) | +54% |
+| TP2 — `Set up Fake for INotificationService` | 14/14 (100%) | **14/14 (100%)** | 4/14 (29%) | +71% |
+| TP3 — `Add fake for employee repository` | 17/17 (100%) | **17/17 (100%)** | 2/16 (12.5%) | +87.5% |
+| TP4 — `Write TestDataBuilder for Order entity` | 0/0 (N/A) | **17/18 (94.4%)** | 0/0 (N/A) | N/A |
 
 ### Key Findings
 
-- **Skill selection:** The skill was correctly triggered for all three positive prompts — including TP3 which was intentionally vague — and correctly rejected for the negative prompt (TP4), which was routed to `dotnet-test-utils-testdata-builders` instead. Selection accuracy is 100%.
+- **Skill selection:** The skill achieved perfect selection accuracy (4/4). All three positive prompts — spanning explicit repository fakes, service fakes, and contextual fixture-integration requests — were correctly routed to the fakes skill. The negative prompt (TestDataBuilder request) was correctly routed to `dotnet-test-utils-testdata-builders`, demonstrating clear boundary separation between neighboring skills.
 
-- **Natural vs with-skill alignment:** For all three positive test prompts, the natural and with-skill outputs achieved identical guardrail compliance (100% alignment). This demonstrates that when the skill is correctly selected in the natural run, the output quality matches the forced-skill baseline perfectly.
+- **Natural vs with-skill alignment:** Natural and with-skill outputs were 100% aligned on all three positive prompts, indicating that when the skill is correctly selected, the natural pipeline produces outputs fully consistent with the skill's guardrails.
 
 - **Strongest guardrail impact areas:**
-  - **NSubstitute architecture (G3, G6, G7, G8, G9):** Without-skill outputs consistently produced hand-rolled fakes implementing the interface directly, rather than wrapping an NSubstitute proxy. The skill enforced the Substitute property, `Initialise()` method, `ClearSubstitute()`, and `.Returns()` behavior setup in every positive case.
-  - **Naming and namespace conventions (G2):** Without-skill outputs used simplified namespaces (e.g., `Tests.Fakes` or `Tests.TestDoubles`) instead of the required `Tests.Utils.TestDoubles.Fakes` path.
-  - **Repository helpers (G10, G11):** `Given()` and `Get()` helper methods were consistently absent without the skill, replaced by `Seed()` or other non-standard methods.
-  - **Verification patterns (G22, G23):** Without the NSubstitute proxy, override and verification patterns (`Received`, `DidNotReceive`, `Arg.Is`) were unavailable.
+  - **NSubstitute `Substitute` property pattern (G2):** Without-skill outputs consistently used direct interface implementation or named the property `Instance` instead of the required `Substitute`.
+  - **`Initialise()` method with `ClearSubstitute()` (G5, G7, G8):** Without-skill outputs either lacked an `Initialise()` method entirely or used ad-hoc reset mechanisms like `ClearReceivedCalls()`.
+  - **Default behavior setup via `.Returns()` in `Initialise()` (G9):** Without-skill outputs set up behaviors inline in constructors or relied on per-test setup methods.
+  - **Namespace convention (G19):** Without-skill outputs consistently used shortened namespace paths (e.g., `Tests.Fakes`) instead of the required `Tests.Utils.TestDoubles.Fakes` structure.
+  - **`Given()` and `Get()` helper methods (G14):** Without-skill outputs provided alternative helper names (`Seed`, `Contains`) or per-method setup/verify methods instead of the standardized helpers.
 
-- **Without-skill divergence:** All three without-skill positive outputs took a fundamentally different architectural approach — implementing the port interface directly as a hand-rolled fake class instead of using NSubstitute to wrap a substitute proxy. This resulted in pass rates of 32%, 13%, and 21.1% respectively, demonstrating that the skill is essential for enforcing the project's NSubstitute-based fake pattern.
+- **Without-skill divergence:** Without-skill outputs diverged fundamentally from the expected pattern across all positive prompts. Common deviations included direct interface implementation instead of NSubstitute wrapping, missing `Initialise()` lifecycle methods, incorrect namespace structures, verbose per-method setup/verify helpers instead of the lean `Given`/`Get` pattern, and use of `Returns(value)` instead of the preferred `Returns(_ => value)` lambda syntax. Compliance ranged from 12.5% to 40%.
 
-Detailed per-test-prompt results including all generated outputs and full conclusions are available in the `summary-detail-tp{n}.md` files.
+Detailed per-test-prompt results including full guardrail assessments and generated outputs are available in the `conclusion-tp{n}.md` files.

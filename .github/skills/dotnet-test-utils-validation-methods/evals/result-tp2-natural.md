@@ -1,23 +1,15 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I'm working on error handling tests for our healthcare API and I need reusable assertion helpers for ProblemDetails responses. We need to validate BadRequest, NotFound, and Forbidden error responses with their detail messages and instance paths. Some overloads should accept just the detail string, others should also take the instance."
+- **Test Prompt:** "How would I set up validation methods for ProblemDetails error responses in my HealthCareApi test project? I want methods to validate BadRequest, NotFound, and Forbidden responses, and some of those should accept an optional instance path parameter alongside the detail message."
 - **Mode:** Natural
 - **Skill selected:** `dotnet-test-utils-validation-methods`
 - **Skill applied:** `dotnet-test-utils-validation-methods`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Skill Selection Reasoning
 
-The prompt explicitly asks for "reusable assertion helpers" — validation extension methods — for `ProblemDetails` responses in a .NET API test suite. This maps directly to the `dotnet-test-utils-validation-methods` skill, whose description states it "enables AI agents to generate, use, and maintain validation extension methods for automated tests in .NET projects" for "user-friendly, reusable assertions for validating test results." The skill even includes a dedicated `ProblemDetailsValidation` example covering exactly BadRequest, NotFound, and Forbidden patterns with overloads for optional `instance` parameters.
-
-Other skills considered:
-- `dotnet-test-unit-integration`: Covers test structure and fixtures, not validation helper utilities specifically.
-- `dotnet-test-utils-testdata-builders` / `dotnet-test-utils-testdata-factories`: These are about constructing test data, not validating results.
-- `dotnet-test-utils-testdoubles-fakes`: About test doubles/mocks, not assertion helpers.
-- `dotnet-dev-handler` / `dotnet-dev-http-controller`: About production code, not test utilities.
-
-The `dotnet-test-utils-validation-methods` skill is the clear and unambiguous match.
+The prompt explicitly asks about "validation methods" for test assertions on `ProblemDetails` error responses. This directly maps to the **dotnet-test-utils-validation-methods** skill, whose description states it "enables AI agents to generate, use, and maintain validation extension methods for automated tests in .NET projects." The skill even includes a dedicated `ProblemDetailsValidation` example covering exactly BadRequest, NotFound, and Forbidden patterns with optional instance path overloads. No other skill is a reasonable match — the handler, controller, and test-runner skills deal with different concerns, and the test-data-builder/factory/fake skills focus on test data construction rather than result validation.
 
 ## Generated Output
 
@@ -25,11 +17,10 @@ The `dotnet-test-utils-validation-methods` skill is the clear and unambiguous ma
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HealthcareApi.Tests.Utils.Validation;
+namespace HealthCareApi.Tests.Utils.Validation;
 
 public static class ProblemDetailsValidation
 {
-    // Basic BadRequest validation with detail message
     public static bool ValidateBadRequest(this ProblemDetails actual, string detail)
     {
         actual.Should().NotBeNull();
@@ -39,14 +30,12 @@ public static class ProblemDetailsValidation
         return true;
     }
 
-    // BadRequest validation with instance path
     public static bool ValidateBadRequest(this ProblemDetails actual, string detail, string instance)
     {
         actual.Instance.Should().Be(instance);
         return actual.ValidateBadRequest(detail);
     }
 
-    // Basic NotFound validation with detail message
     public static bool ValidateNotFound(this ProblemDetails actual, string detail)
     {
         actual.Should().NotBeNull();
@@ -57,14 +46,12 @@ public static class ProblemDetailsValidation
         return true;
     }
 
-    // NotFound validation with instance path
     public static bool ValidateNotFound(this ProblemDetails actual, string detail, string instance)
     {
         actual.Instance.Should().Be(instance);
         return actual.ValidateNotFound(detail);
     }
 
-    // Basic Forbidden validation with detail message
     public static bool ValidateForbidden(this ProblemDetails actual, string detail)
     {
         actual.Should().NotBeNull();
@@ -75,11 +62,35 @@ public static class ProblemDetailsValidation
         return true;
     }
 
-    // Forbidden validation with instance path
     public static bool ValidateForbidden(this ProblemDetails actual, string detail, string instance)
     {
         actual.Instance.Should().Be(instance);
         return actual.ValidateForbidden(detail);
     }
 }
+```
+
+### Usage Examples
+
+```csharp
+// In a test method
+var problemDetails = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+
+// Basic validations (without instance path)
+problemDetails.ValidateBadRequest("Patient date of birth is required");
+problemDetails.ValidateNotFound("Appointment not found");
+problemDetails.ValidateForbidden("User is not authorized to access this patient record");
+
+// Validations with instance path
+problemDetails.ValidateBadRequest("Invalid insurance number format", "/api/patients/123");
+problemDetails.ValidateNotFound("Appointment not found", "/api/appointments/456");
+problemDetails.ValidateForbidden("User is not authorized to discharge this patient", "/api/patients/789/discharge");
+```
+
+### File Placement
+
+The file should be placed at:
+
+```
+HealthCareApi.Tests/Utils/Validation/ProblemDetailsValidation.cs
 ```

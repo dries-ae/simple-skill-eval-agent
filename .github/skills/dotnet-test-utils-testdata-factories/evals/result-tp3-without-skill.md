@@ -1,79 +1,85 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Set up a ProductFactory."
+- **Test Prompt:** "Set up a factory for Employee"
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
 ```csharp
 using Bogus;
 
-public class Product
+public class Employee
 {
-    public int Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Description { get; set; } = string.Empty;
-    public decimal Price { get; set; }
-    public string Sku { get; set; } = string.Empty;
-    public string Category { get; set; } = string.Empty;
-    public int StockQuantity { get; set; }
+    public Guid Id { get; set; }
+    public string FirstName { get; set; }
+    public string LastName { get; set; }
+    public string Email { get; set; }
+    public string Department { get; set; }
+    public string JobTitle { get; set; }
+    public DateTime HireDate { get; set; }
+    public decimal Salary { get; set; }
     public bool IsActive { get; set; }
-    public DateTime CreatedAt { get; set; }
 }
+```
 
-public static class ProductFactory
+```csharp
+using Bogus;
+
+public static class EmployeeFactory
 {
-    private static readonly Faker<Product> _faker = new Faker<Product>()
-        .RuleFor(p => p.Id, f => f.IndexFaker + 1)
-        .RuleFor(p => p.Name, f => f.Commerce.ProductName())
-        .RuleFor(p => p.Description, f => f.Commerce.ProductDescription())
-        .RuleFor(p => p.Price, f => f.Finance.Amount(1, 1000))
-        .RuleFor(p => p.Sku, f => f.Commerce.Ean13())
-        .RuleFor(p => p.Category, f => f.Commerce.Categories(1)[0])
-        .RuleFor(p => p.StockQuantity, f => f.Random.Int(0, 500))
-        .RuleFor(p => p.IsActive, f => f.Random.Bool())
-        .RuleFor(p => p.CreatedAt, f => f.Date.Past(2));
+    private static readonly Faker<Employee> _faker = new Faker<Employee>()
+        .RuleFor(e => e.Id, f => f.Random.Guid())
+        .RuleFor(e => e.FirstName, f => f.Name.FirstName())
+        .RuleFor(e => e.LastName, f => f.Name.LastName())
+        .RuleFor(e => e.Email, (f, e) => f.Internet.Email(e.FirstName, e.LastName))
+        .RuleFor(e => e.Department, f => f.Commerce.Department())
+        .RuleFor(e => e.JobTitle, f => f.Name.JobTitle())
+        .RuleFor(e => e.HireDate, f => f.Date.Past(10))
+        .RuleFor(e => e.Salary, f => f.Finance.Amount(30000, 150000))
+        .RuleFor(e => e.IsActive, f => f.Random.Bool(0.9f));
 
-    public static Product Create()
+    public static Employee Create()
     {
         return _faker.Generate();
     }
 
-    public static List<Product> Create(int count)
+    public static List<Employee> Create(int count)
     {
         return _faker.Generate(count);
     }
 
-    public static Product CreateActive()
+    public static Employee CreateInactive()
     {
         return _faker.Clone()
-            .RuleFor(p => p.IsActive, _ => true)
+            .RuleFor(e => e.IsActive, false)
             .Generate();
     }
 
-    public static Product CreateInactive()
+    public static Employee CreateInDepartment(string department)
     {
         return _faker.Clone()
-            .RuleFor(p => p.IsActive, _ => false)
-            .Generate();
-    }
-
-    public static Product CreateWithPrice(decimal price)
-    {
-        return _faker.Clone()
-            .RuleFor(p => p.Price, _ => price)
-            .Generate();
-    }
-
-    public static Product CreateWithCategory(string category)
-    {
-        return _faker.Clone()
-            .RuleFor(p => p.Category, _ => category)
+            .RuleFor(e => e.Department, department)
             .Generate();
     }
 }
+```
+
+### Usage Examples
+
+```csharp
+// Create a single employee with random data
+var employee = EmployeeFactory.Create();
+
+// Create a list of 5 employees
+var employees = EmployeeFactory.Create(5);
+
+// Create an inactive employee
+var inactiveEmployee = EmployeeFactory.CreateInactive();
+
+// Create an employee in a specific department
+var hrEmployee = EmployeeFactory.CreateInDepartment("Human Resources");
 ```

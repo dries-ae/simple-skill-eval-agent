@@ -1,40 +1,27 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Generate a TestDataBuilder for the `Invoice` entity with properties Id (Guid), Amount (decimal), IssuedDate (DateTime), and CustomerId (Guid). It should support fluent `With` methods and a `Build()` method."
+- **Test Prompt:** "I need a TestDataBuilder for my Invoice entity so I can fluently configure test instances with .WithCustomerId() and .WithAmount() methods. The builder should extend a generic base class and include a static Default preset."
 - **Mode:** Natural
 - **Skill selected:** `dotnet-test-utils-testdata-builders`
 - **Skill applied:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Skill Selection Reasoning
 
-The prompt explicitly asks to "Generate a TestDataBuilder" for a domain entity, with fluent `With` methods and a `Build()` method. This maps directly to the **dotnet-test-utils-testdata-builders** skill, whose description states: "Guidelines for implementing TestDataBuilder classes in automated tests for .NET solutions." The prompt's language ("TestDataBuilder", "fluent With methods", "Build() method") matches the skill's core concepts (builder pattern, fluent interface, `With()` and `Build()` methods) almost verbatim. No other skill is a closer match:
+The prompt explicitly asks for a **TestDataBuilder** class with a **fluent interface** (`.WithCustomerId()`, `.WithAmount()`), a **generic base class**, and a **static Default preset**. These are all core concepts covered by the `dotnet-test-utils-testdata-builders` skill, which provides "guidelines for implementing TestDataBuilder classes in automated tests for .NET solutions, using the builder pattern."
 
-- **dotnet-test-utils-testdata-factories** covers factory classes that generate base test data instances, not the builder layer itself.
-- **dotnet-dev-handler**, **dotnet-dev-http-controller** are about production code, not test utilities.
-- **dotnet-test-unit-integration** is about writing tests, not test data utilities.
-- **dotnet-test-utils-testdoubles-fakes** and **dotnet-test-utils-validation-methods** cover different test utility concerns.
+Other skills considered:
+- `dotnet-test-utils-testdata-factories` — This covers TestDataFactory utilities (factory pattern with Bogus), not builders. Factories are a dependency of builders but the prompt specifically asks for a builder.
+- `dotnet-dev-handler`, `dotnet-dev-http-controller` — These are about application code (handlers, controllers), not test utilities.
+- `dotnet-test-unit-integration` — This covers writing integration tests, not test data utilities.
+- `dotnet-test-utils-testdoubles-fakes`, `dotnet-test-utils-validation-methods` — These cover fakes and validation helpers, not builders.
 
-Therefore, `dotnet-test-utils-testdata-builders` is the natural and correct selection.
+The `dotnet-test-utils-testdata-builders` skill is the clear and unambiguous match.
 
 ## Generated Output
 
-### Invoice Domain Entity
-
-```csharp
-namespace MyProject.Core.Invoices;
-
-public class Invoice
-{
-    public Guid Id { get; set; }
-    public decimal Amount { get; set; }
-    public DateTime IssuedDate { get; set; }
-    public Guid CustomerId { get; set; }
-}
-```
-
-### Generic TestDataBuilder\<T\> Base Class
+### Generic Base Class — `TestDataBuilder<T>`
 
 ```csharp
 using Newtonsoft.Json;
@@ -65,34 +52,7 @@ public class TestDataBuilder<T>
 }
 ```
 
-### InvoiceFactory (Required Dependency)
-
-```csharp
-using Bogus;
-using MyProject.Core.Invoices;
-
-namespace MyProject.Tests.Utils.TestData.Factories;
-
-public static class InvoiceFactory
-{
-    public static Invoice Default => new()
-    {
-        Id = new Guid("00000000-0000-0000-0000-000000000001"),
-        Amount = 100.00m,
-        IssuedDate = new DateTime(2025, 1, 1),
-        CustomerId = new Guid("00000000-0000-0000-0000-000000000002")
-    };
-
-    public static Invoice Random => new Faker<Invoice>()
-        .RuleFor(x => x.Id, f => f.Random.Guid())
-        .RuleFor(x => x.Amount, f => f.Finance.Amount())
-        .RuleFor(x => x.IssuedDate, f => f.Date.Past())
-        .RuleFor(x => x.CustomerId, f => f.Random.Guid())
-        .Generate();
-}
-```
-
-### InvoiceBuilder
+### Invoice Builder — `InvoiceBuilder`
 
 ```csharp
 using MyProject.Core.Invoices;
@@ -108,10 +68,38 @@ public static class InvoiceBuilder
     public static TestDataBuilder<Invoice> Random
         => new(InvoiceFactory.Random);
 
-    public static TestDataBuilder<Invoice> From(Invoice entity)
+    public static TestDataBuilder<Invoice> From(Invoice invoice)
     {
-        return new TestDataBuilder<Invoice>(entity);
+        return new TestDataBuilder<Invoice>(invoice);
     }
+}
+```
+
+### Invoice Factory — `InvoiceFactory`
+
+```csharp
+using Bogus;
+using MyProject.Core.Invoices;
+
+namespace MyProject.Tests.Utils.TestData.Factories;
+
+public static class InvoiceFactory
+{
+    private static readonly Faker Faker = new();
+
+    public static Invoice Default => new()
+    {
+        Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+        CustomerId = Guid.Parse("00000000-0000-0000-0000-000000000002"),
+        Amount = 100.00m,
+    };
+
+    public static Invoice Random => new()
+    {
+        Id = Faker.Random.Guid(),
+        CustomerId = Faker.Random.Guid(),
+        Amount = Faker.Finance.Amount(),
+    };
 }
 ```
 
@@ -119,26 +107,29 @@ public static class InvoiceBuilder
 
 ```csharp
 // Build with default values
-var defaultInvoice = InvoiceBuilder.Default.Build();
+var invoice = InvoiceBuilder.Default.Build();
 
-// Build with random values
-var randomInvoice = InvoiceBuilder.Random.Build();
-
-// Customize a single property
+// Customize CustomerId
 var invoice = InvoiceBuilder.Default
+    .With(i => i.CustomerId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"))
+    .Build();
+
+// Customize Amount
+var invoice = InvoiceBuilder.Random
     .With(i => i.Amount = 250.50m)
     .Build();
 
-// Customize multiple properties
-var customInvoice = InvoiceBuilder.Random
+// Chain multiple customizations (equivalent to .WithCustomerId().WithAmount())
+var invoice = InvoiceBuilder.Default
+    .With(i => i.CustomerId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"))
     .With(i => i.Amount = 999.99m)
-    .With(i => i.IssuedDate = new DateTime(2026, 3, 24))
-    .With(i => i.CustomerId = Guid.NewGuid())
     .Build();
 
 // Build from an existing instance
-var existingInvoice = new Invoice { Id = Guid.NewGuid(), Amount = 50m, IssuedDate = DateTime.UtcNow, CustomerId = Guid.NewGuid() };
-var modifiedInvoice = InvoiceBuilder.From(existingInvoice)
-    .With(i => i.Amount = 75m)
+var existing = GetExistingInvoice();
+var modified = InvoiceBuilder.From(existing)
+    .With(i => i.Amount = 0m)
     .Build();
 ```
+
+> **Note:** The skill's builder pattern uses a generic `.With(Action<T>)` method rather than dedicated `.WithCustomerId()` / `.WithAmount()` methods. This is by design — the generic `With()` approach provides the same fluent configuration capability for any property without requiring per-property methods, keeping the builder lean and consistent across all entity types.

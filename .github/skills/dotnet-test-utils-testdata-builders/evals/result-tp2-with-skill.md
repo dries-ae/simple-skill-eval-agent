@@ -1,22 +1,162 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I'm working on a healthcare scheduling system (namespace HealthScheduler) and I already have an AppointmentFactory with Default and Random presets. How would I set up a builder for the Appointment entity along with an AppointmentDetailsDtoBuilder that aggregates data from an Appointment and multiple Patient objects?"
+- **Test Prompt:** "How would I set up a builder for the `Invoice` entity and an `InvoiceDetailsDtoBuilder` that aggregates data from an Invoice and its related LineItem objects? We're working in a billing module for our ERP system `FinanceApi`. The InvoiceFactory doesn't exist yet."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-### 1. Generic `TestDataBuilder<T>` Base Class
+### Step 1: Generate the missing `InvoiceFactory` (required dependency)
 
-Ensure this class exists in your test utils project. It provides the fluent API and deep-copy immutability used by all concrete builders.
+Per the skill's instruction — *"When the required Test Data Factory class does not exist, generate the required class using the [[dotnet-test-testutils-testdata-factories]] skill."* — the `InvoiceFactory` must be created first.
+
+```csharp
+using Bogus;
+using FinanceApi.Core.Billing;
+
+namespace FinanceApi.Tests.Utils.TestData.Factories;
+
+public static class InvoiceFactory
+{
+    private static readonly Faker<Invoice> Generator = new Faker<Invoice>()
+        .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.InvoiceNumber, faker => faker.Random.AlphaNumeric(10).ToUpper())
+        .RuleFor(x => x.CustomerName, faker => faker.Company.CompanyName())
+        .RuleFor(x => x.CustomerEmail, faker => faker.Internet.Email())
+        .RuleFor(x => x.IssueDate, faker =>
+        {
+            var dt = faker.Date.Recent();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        })
+        .RuleFor(x => x.DueDate, faker =>
+        {
+            var dt = faker.Date.Future();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        })
+        .RuleFor(x => x.TotalAmount, faker => faker.Random.Decimal(10, 10000))
+        .RuleFor(x => x.IsPaid, faker => faker.Random.Bool())
+        .RuleFor(x => x.CreationDate, faker =>
+        {
+            var dt = faker.Date.Recent();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        });
+
+    public static Invoice Default => new()
+    {
+        Id = new Guid("11111111-aaaa-aaaa-aaaa-111111111111"),
+        InvoiceNumber = "INV-000001",
+        CustomerName = "Default Customer",
+        CustomerEmail = "default@customer.com",
+        IssueDate = new DateTime(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc),
+        DueDate = new DateTime(2026, 2, 15, 0, 0, 0, DateTimeKind.Utc),
+        TotalAmount = 500.00m,
+        IsPaid = false,
+        CreationDate = new DateTime(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc)
+    };
+
+    public static Invoice Random => Generator.Generate();
+}
+```
+
+### Step 2: Generate the `LineItemFactory` (required dependency for the complex DTO builder)
+
+```csharp
+using Bogus;
+using FinanceApi.Core.Billing;
+
+namespace FinanceApi.Tests.Utils.TestData.Factories;
+
+public static class LineItemFactory
+{
+    private static readonly Faker<LineItem> Generator = new Faker<LineItem>()
+        .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.InvoiceId, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.Description, faker => faker.Commerce.ProductName())
+        .RuleFor(x => x.Quantity, faker => faker.Random.Int(1, 100))
+        .RuleFor(x => x.UnitPrice, faker => faker.Random.Decimal(1, 500))
+        .RuleFor(x => x.TotalPrice, faker => faker.Random.Decimal(1, 5000));
+
+    public static LineItem Default => new()
+    {
+        Id = new Guid("33333333-cccc-cccc-cccc-333333333333"),
+        InvoiceId = InvoiceFactory.Default.Id,
+        Description = "Default Line Item",
+        Quantity = 2,
+        UnitPrice = 250.00m,
+        TotalPrice = 500.00m
+    };
+
+    public static LineItem Random => Generator.Generate();
+}
+```
+
+### Step 3: `InvoiceBuilder` — Domain Entity Builder
+
+```csharp
+using FinanceApi.Core.Billing;
+using FinanceApi.Tests.Utils.TestData.Factories;
+
+namespace FinanceApi.Tests.Utils.TestData.Builders;
+
+public static class InvoiceBuilder
+{
+    public static TestDataBuilder<Invoice> Default
+        => new(InvoiceFactory.Default);
+
+    public static TestDataBuilder<Invoice> Random
+        => new(InvoiceFactory.Random);
+
+    public static TestDataBuilder<Invoice> From(Invoice entity)
+    {
+        return new TestDataBuilder<Invoice>(entity);
+    }
+}
+```
+
+### Step 4: `InvoiceDetailsDtoBuilder` — Complex DTO Builder
+
+This follows the Complex DTO Builder pattern from the skill, since it aggregates data from an `Invoice` and its related `LineItem` objects.
+
+```csharp
+using FinanceApi.Adapters.HttpControllers.Billing;
+using FinanceApi.Core.Billing;
+
+namespace FinanceApi.Tests.Utils.TestData.Builders;
+
+public static class InvoiceDetailsDtoBuilder
+{
+    public static TestDataBuilder<InvoiceDetailsDto> From(Invoice invoice, params LineItem[] lineItems)
+    {
+        var data = new InvoiceDetailsDto
+        {
+            Id = invoice.Id,
+            InvoiceNumber = invoice.InvoiceNumber,
+            CustomerName = invoice.CustomerName,
+            CustomerEmail = invoice.CustomerEmail,
+            IssueDate = invoice.IssueDate,
+            DueDate = invoice.DueDate,
+            TotalAmount = invoice.TotalAmount,
+            IsPaid = invoice.IsPaid,
+            CreationDate = invoice.CreationDate,
+            LineItemIds = lineItems.Select(x => x.Id),
+            LineItemDescriptions = lineItems.Select(x => x.Description)
+        };
+        return new TestDataBuilder<InvoiceDetailsDto>(data);
+    }
+}
+```
+
+### Verify: Generic `TestDataBuilder<T>` base class
+
+Ensure the generic base class exists in the project. If not, add it:
 
 ```csharp
 using Newtonsoft.Json;
 
-namespace HealthScheduler.Tests.Utils.TestData.Builders;
+namespace FinanceApi.Tests.Utils.TestData.Builders;
 
 public class TestDataBuilder<T>
 {
@@ -42,105 +182,28 @@ public class TestDataBuilder<T>
 }
 ```
 
-### 2. `AppointmentBuilder` — Domain Entity Builder
-
-This follows the **Domain Entity Builder** pattern. It exposes `Default` and `Random` static properties that delegate to your existing `AppointmentFactory`, and a `From()` method for building from an existing instance.
+### Usage Examples
 
 ```csharp
-using HealthScheduler.Core.Appointments;
-using HealthScheduler.Tests.Utils.TestData.Factories;
+// Build a default Invoice
+var defaultInvoice = InvoiceBuilder.Default.Build();
 
-namespace HealthScheduler.Tests.Utils.TestData.Builders;
-
-public static class AppointmentBuilder
-{
-    public static TestDataBuilder<Appointment> Default
-        => new(AppointmentFactory.Default);
-
-    public static TestDataBuilder<Appointment> Random
-        => new(AppointmentFactory.Random);
-
-    public static TestDataBuilder<Appointment> From(Appointment appointment)
-    {
-        return new TestDataBuilder<Appointment>(appointment);
-    }
-}
-```
-
-### 3. `AppointmentDetailsDtoBuilder` — Complex DTO Builder
-
-This follows the **Complex DTO Builder** pattern. It aggregates data from a primary `Appointment` entity and multiple related `Patient` objects. The `From()` method accepts the appointment and a `params Patient[]` array, maps properties from both sources, and returns a `TestDataBuilder<AppointmentDetailsDto>`.
-
-```csharp
-using HealthScheduler.Adapters.HttpControllers.Appointments;
-using HealthScheduler.Core.Appointments;
-using HealthScheduler.Core.Patients;
-
-namespace HealthScheduler.Tests.Utils.TestData.Builders;
-
-public static class AppointmentDetailsDtoBuilder
-{
-    public static TestDataBuilder<AppointmentDetailsDto> From(Appointment appointment, params Patient[] patients)
-    {
-        var data = new AppointmentDetailsDto
-        {
-            Id = appointment.Id,
-            Title = appointment.Title,
-            Description = appointment.Description,
-            ScheduledDate = appointment.ScheduledDate,
-            CreationDate = appointment.CreationDate,
-            PatientIds = patients.Select(p => p.Id),
-            PatientNames = patients.Select(p => $"{p.FirstName} {p.LastName}")
-        };
-        return new TestDataBuilder<AppointmentDetailsDto>(data);
-    }
-}
-```
-
-### 4. Usage Examples
-
-#### Basic Domain Entity Builder Usage
-
-```csharp
-// Build with default values
-var defaultAppointment = AppointmentBuilder.Default.Build();
-
-// Build with random values
-var randomAppointment = AppointmentBuilder.Random.Build();
-
-// Customize a single property
-var appointment = AppointmentBuilder.Default
-    .With(a => a.Title = "Follow-up Consultation")
+// Build a random Invoice with a custom customer name
+var invoice = InvoiceBuilder.Random
+    .With(i => i.CustomerName = "Acme Corp")
     .Build();
 
-// Customize multiple properties
-var customAppointment = AppointmentBuilder.Random
-    .With(a => a.Title = "Annual Checkup")
-    .With(a => a.ScheduledDate = new DateTime(2026, 6, 15, 10, 0, 0))
+// Build from an existing instance
+var existing = InvoiceFactory.Default;
+var modified = InvoiceBuilder.From(existing)
+    .With(i => i.IsPaid = true)
     .Build();
-```
 
-#### Building from an Existing Instance
-
-```csharp
-var existingAppointment = AppointmentFactory.Default;
-var modifiedAppointment = AppointmentBuilder.From(existingAppointment)
-    .With(a => a.Description = "Rescheduled appointment")
-    .Build();
-```
-
-#### Complex DTO Builder Usage
-
-```csharp
-// Build DTO from an appointment and multiple patients
-var appointment = AppointmentFactory.Default;
-var patients = new[]
-{
-    PatientFactory.Default,
-    PatientFactory.Random
-};
-var detailsDto = AppointmentDetailsDtoBuilder
-    .From(appointment, patients)
-    .With(dto => dto.Title = "Updated Title")
+// Build an InvoiceDetailsDto from multiple sources
+var inv = InvoiceFactory.Default;
+var lineItems = new[] { LineItemFactory.Default, LineItemFactory.Random };
+var detailsDto = InvoiceDetailsDtoBuilder
+    .From(inv, lineItems)
+    .With(dto => dto.CustomerName = "Updated Customer")
     .Build();
 ```

@@ -1,11 +1,10 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a FakeOrderRepository for my IOrderRepository port. The interface has these async methods: Create(Order order) returning Task<Order>, Get(Guid id) returning Task<Order?>, GetAll() returning Task<IEnumerable<Order>>, Find(Expression<Func<Order, bool>> predicate) returning Task<IEnumerable<Order>>, Update(Guid id, Action<Order> updateAction) returning Task<Order>, and Delete(Order order) returning Task. The Order entity has an Id (Guid), CustomerName (string), TotalAmount (decimal), and Status (string). The namespace is ECommerce.Api."
+- **Test Prompt:** "Create a FakeOrderRepository for the IOrderRepository interface in our e-commerce .NET solution. The interface has these methods: Task<Order> Create(Order order), Task<Order?> Get(Guid id), Task<IEnumerable<Order>> GetAll(), Task<IEnumerable<Order>> Find(Expression<Func<Order, bool>> predicate), Task<Order> Update(Guid id, Action<Order> updateAction), and void Delete(Order order). The namespace is ECommerceApi."
 - **Mode:** With Skill
-- **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-testdoubles-fakes`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
@@ -13,10 +12,10 @@
 using System.Linq.Expressions;
 using NSubstitute;
 using NSubstitute.ClearExtensions;
-using ECommerce.Api.Adapters.Database.Orders;
-using ECommerce.Api.Core.Orders;
+using ECommerceApi.Adapters.Database.Orders;
+using ECommerceApi.Core.Orders;
 
-namespace ECommerce.Api.Tests.Utils.TestDoubles.Fakes;
+namespace ECommerceApi.Tests.Utils.TestDoubles.Fakes;
 
 public class FakeOrderRepository
 {

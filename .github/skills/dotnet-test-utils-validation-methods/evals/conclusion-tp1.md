@@ -1,58 +1,193 @@
 # Evaluation Conclusion
 
 ## Metadata
-- **Test Prompt:** "Create a validation extension method class for our `Invoice` entity. It should validate an Invoice against another Invoice, against an InvoiceCreateDto (checking that Id is generated and CreationDate is recent), and against an InvoicePatchDto. We're using FluentAssertions in the project and the test utils namespace is BillingApi.Tests.Utils.Validation."
+- **Test Prompt:** "Create a validation extension class for the `Order` entity in my e-commerce project `ShopApi`. I need `ValidateContent` overloads that compare an Order against another Order, an OrderCreateDto (the entity has generated Id and CreationDate properties not present on the DTO, plus Title, TotalAmount, and CustomerId), and an OrderPatchDto. Place it in the test utils and use FluentAssertions."
 - **Skill:** `dotnet-test-utils-validation-methods`
 - **Test case type:** Positive
-
-## Skill Selection Assessment
-
-- **Skill selected in natural run:** `dotnet-test-utils-validation-methods`
-- **Expected selection:** `dotnet-test-utils-validation-methods`
-- **Selection result:** ✅ Correct
-- **Selection reasoning:** The prompt explicitly asks to "create a validation extension method class" for a domain entity, validating against multiple DTOs using FluentAssertions in a test utils validation namespace. This maps directly and unambiguously to the `dotnet-test-utils-validation-methods` skill.
-
-## Guardrail Assessment
-
-| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
-|---|-----------|----------|---------|------------|---------------|--------------|
-| G1 | Class must be named `{Type}Validation` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G2 | Method names must be intent-based (`ValidateContent`, etc.) | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G3 | Class must be `public static class` with `public static` extension methods | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G4 | Namespace must follow `{ProjectName}.Tests.Utils.Validation` | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G5 | File must be placed in `Tests.Utils/Validation/` folder | Structure | N/A | N/A | N/A | N/A |
-| G6 | Every validation method must return `bool` (always `true`) | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G7 | All assertions must use FluentAssertions library | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G8 | Use method overloading (same method name, different parameter types) | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G9 | Methods must be extension methods (`this` keyword) | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G10 | Use `BeEquivalentTo` for structural comparison | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G11 | Explicitly validate generated/computed properties (`Id`, `CreationDate`) | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G12 | Use `BeCloseTo` with 5-second tolerance for DateTime fields | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G13 | One validation class per entity or DTO type | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G14 | Support method chaining by calling one overload from another | Code style | N/A | N/A | N/A | N/A |
-
-### Guardrail Failure Details
-
-- **G1 (Without Skill):** Class is named `InvoiceValidationExtensions` instead of the required `InvoiceValidation` pattern.
-- **G2 (Without Skill):** Methods are named `ShouldMatchInvoice`, `ShouldMatchInvoiceCreateDto`, and `ShouldMatchInvoicePatchDto` instead of using the intent-based `ValidateContent` name with overloading.
-- **G6 (Without Skill):** All methods return `void` instead of `bool` (with `return true`), preventing fluent chaining.
-- **G8 (Without Skill):** Each validation scenario uses a distinct method name rather than overloading a single `ValidateContent` method with different parameter types.
-- **G10 (Without Skill):** Uses individual property-level `.Should().Be()` assertions instead of `BeEquivalentTo` for structural comparison.
-
-## Summary
-
-- **Total guardrails evaluated:** 12 (2 N/A: G5 — no file path in output; G14 — overloads validate against different types, chaining not applicable)
-- **Skill selection:** ✅ Correct
-- **Natural pass rate:** 12/12 (100%)
-- **With-skill pass rate:** 12/12 (100%)
-- **Without-skill pass rate:** 7/12 (58.3%)
-- **Guardrails uniquely enforced by skill:** G1, G2, G6, G8, G10
-- **Guardrails violated despite skill:** none
-- **Guardrails followed without skill:** G3, G4, G7, G9, G11, G12, G13
-- **Natural vs with-skill alignment:** 100%
 
 ## Verdict
 
 SKILL EFFECTIVE
 
-The skill was correctly selected in the natural run, and both the natural and with-skill outputs achieved 100% guardrail compliance. The without-skill output failed 5 of 12 applicable guardrails (G1, G2, G6, G8, G10), demonstrating that the skill provides significant value in enforcing naming conventions, return-type patterns, method overloading, and structural comparison style. The natural run's perfect alignment with the with-skill output confirms reliable skill triggering and instruction adherence.
+The skill was correctly selected in the natural run, and both the natural and with-skill outputs achieved 100% compliance across all 12 applicable guardrails. The without-skill output violated 3 guardrails (G1 naming, G4 return type, G10 BeEquivalentTo usage), producing a 25 percentage-point delta that clearly demonstrates the skill's value.
+
+## Summary
+
+- **Total guardrails evaluated:** 15 (12 applicable, 3 N/A)
+- **Skill selection:** ✅ Correct
+- **Natural pass rate:** 12/12 (100%)
+- **With-skill pass rate:** 12/12 (100%)
+- **Without-skill pass rate:** 9/12 (75%)
+- **Guardrails uniquely enforced by skill:** G1 (class naming pattern), G4 (return bool/true), G10 (BeEquivalentTo for structural comparison)
+- **Guardrails violated despite skill:** none
+- **Guardrails followed without skill:** G2, G3, G5, G6, G7, G8, G9, G11, G13
+- **Natural vs with-skill alignment:** 100%
+
+## Skill Selection Assessment
+
+- **Skill selected in natural run:** `dotnet-test-utils-validation-methods`
+- **Expected selection:** `dotnet-test-utils-validation-methods` (positive)
+- **Selection result:** ✅ Correct
+- **Selection reasoning:** The prompt explicitly asks for a "validation extension class" with `ValidateContent` overloads, placed in test utils, using FluentAssertions — all direct indicators for the validation-methods skill. The runner correctly identified this as a validation extension method task rather than a builder, factory, or fake.
+
+## Guardrail Assessment
+
+| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
+|---|-----------|----------|---------|------------|---------------|--------------|
+| G1 | Class name must follow `{Type}Validation` pattern | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G2 | Class must be declared as `public static class` | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G3 | Methods must be `public static` extension methods (`this` keyword) | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G4 | Every validation method must return `bool` and always return `true` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G5 | Namespace must follow `{ProjectName}.Tests.Utils.Validation` | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G6 | File must be placed in `Tests.Utils/Validation/` folder | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G7 | Use FluentAssertions for all assertion logic | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G8 | Use method overloading (same name, different parameter types) | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G9 | Method names must be intent-based (`ValidateContent` for entity/DTO) | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G10 | Use `BeEquivalentTo` for structural comparison when structures match | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G11 | Validate generated properties: Id with `NotBeEmpty()`, timestamps with `BeCloseTo` | Required elements | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G12 | Implement method chaining for overloads with optional parameters | Code style | N/A | N/A | N/A | N/A |
+| G13 | Create one validation class per entity or DTO type | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G14 | Use `BeEquivalentTo` for exact collection matches, `Contain` for partial | Code style | N/A | N/A | N/A | N/A |
+| G15 | Use LINQ `Select()` projections for collection property validation | Code style | N/A | N/A | N/A | N/A |
+
+### Guardrail Failure Details
+
+- **G1:** Class name must follow `{Type}Validation` pattern — expected `OrderValidation`
+    - **(Without Skill):** Named the class `OrderValidationExtensions` instead of `OrderValidation`. The `Extensions` suffix violates the prescribed naming pattern.
+
+- **G4:** Every validation method must return `bool` and always return `true` — expected all methods to have `bool` return type with `return true;`
+    - **(Without Skill):** All three `ValidateContent` methods return `void` instead of `bool`, and contain no `return true;` statement.
+
+- **G10:** Use `BeEquivalentTo` for structural comparison when source and target structures match — expected `BeEquivalentTo` for the Order-to-Order overload
+    - **(Without Skill):** The Order-to-Order `ValidateContent` overload uses individual property-by-property assertions (`actual.Id.Should().Be(expected.Id)`, etc.) instead of `actual.Should().BeEquivalentTo(expected)`. The OrderPatchDto overload uses conditional null/HasValue checks with individual assertions instead of `BeEquivalentTo`.
+
+## Generated Outputs
+### Natural
+
+```csharp
+using FluentAssertions;
+using ShopApi.Adapters.HttpControllers.Orders;
+using ShopApi.Core.Orders;
+
+namespace ShopApi.Tests.Utils.Validation;
+
+public static class OrderValidation
+{
+    public static bool ValidateContent(this Order actual, Order expected)
+    {
+        actual.Should().BeEquivalentTo(expected);
+        return true;
+    }
+
+    public static bool ValidateContent(this Order actual, OrderCreateDto expected)
+    {
+        actual.Id.Should().NotBeEmpty();
+        actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        actual.Title.Should().Be(expected.Title);
+        actual.TotalAmount.Should().Be(expected.TotalAmount);
+        actual.CustomerId.Should().Be(expected.CustomerId);
+        return true;
+    }
+
+    public static bool ValidateContent(this Order actual, OrderPatchDto expected)
+    {
+        actual.Should().BeEquivalentTo(expected);
+        return true;
+    }
+}
+```
+
+### With Skill
+
+```csharp
+using FluentAssertions;
+using ShopApi.Adapters.HttpControllers.Orders;
+using ShopApi.Core.Orders;
+
+namespace ShopApi.Tests.Utils.Validation;
+
+public static class OrderValidation
+{
+    public static bool ValidateContent(this Order actual, Order expected)
+    {
+        actual.Should().BeEquivalentTo(expected);
+        return true;
+    }
+
+    public static bool ValidateContent(this Order actual, OrderCreateDto expected)
+    {
+        actual.Title.Should().Be(expected.Title);
+        actual.TotalAmount.Should().Be(expected.TotalAmount);
+        actual.CustomerId.Should().Be(expected.CustomerId);
+        actual.Id.Should().NotBeEmpty();
+        actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        return true;
+    }
+
+    public static bool ValidateContent(this Order actual, OrderPatchDto expected)
+    {
+        actual.Should().BeEquivalentTo(expected);
+        return true;
+    }
+}
+```
+
+**File location:** `Tests.Utils/Validation/OrderValidation.cs`
+
+### Without Skill
+
+```csharp
+using FluentAssertions;
+using ShopApi.Domain.Entities;
+using ShopApi.Contracts.Dtos;
+
+namespace ShopApi.Tests.Utils.Validation;
+
+public static class OrderValidationExtensions
+{
+    public static void ValidateContent(this Order actual, Order expected)
+    {
+        actual.Should().NotBeNull();
+        expected.Should().NotBeNull();
+
+        actual.Id.Should().Be(expected.Id);
+        actual.CreationDate.Should().Be(expected.CreationDate);
+        actual.Title.Should().Be(expected.Title);
+        actual.TotalAmount.Should().Be(expected.TotalAmount);
+        actual.CustomerId.Should().Be(expected.CustomerId);
+    }
+
+    public static void ValidateContent(this Order actual, OrderCreateDto expected)
+    {
+        actual.Should().NotBeNull();
+        expected.Should().NotBeNull();
+
+        actual.Id.Should().NotBeEmpty();
+        actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        actual.Title.Should().Be(expected.Title);
+        actual.TotalAmount.Should().Be(expected.TotalAmount);
+        actual.CustomerId.Should().Be(expected.CustomerId);
+    }
+
+    public static void ValidateContent(this Order actual, OrderPatchDto expected)
+    {
+        actual.Should().NotBeNull();
+        expected.Should().NotBeNull();
+
+        if (expected.Title is not null)
+        {
+            actual.Title.Should().Be(expected.Title);
+        }
+
+        if (expected.TotalAmount.HasValue)
+        {
+            actual.TotalAmount.Should().Be(expected.TotalAmount.Value);
+        }
+
+        if (expected.CustomerId.HasValue)
+        {
+            actual.CustomerId.Should().Be(expected.CustomerId.Value);
+        }
+    }
+}
+```

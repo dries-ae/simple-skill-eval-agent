@@ -1,30 +1,35 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I need a builder class for creating test Appointment objects with random but realistic data. It should use a base TestDataBuilder<T> class and provide static presets like Random and Completed, with a With() method for customization."
+- **Test Prompt:** "Generate a TestDataBuilder for the Order entity in my e-commerce ShopApi project. It should have a Random static preset that uses Bogus to populate realistic fake data, and fluent With methods for overriding individual properties like Title, TotalAmount, and CustomerId."
 - **Mode:** Natural
 - **Skill selected:** `dotnet-test-utils-testdata-builders`
 - **Skill applied:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Skill Selection Reasoning
 
-The prompt explicitly requests a "builder class" for test data that uses a `TestDataBuilder<T>` base class, static presets (like `Random` and `Completed`), and a `With()` method for customization. This maps directly to the **dotnet-test-utils-testdata-builders** skill, which describes exactly this pattern: implementing TestDataBuilder classes using the builder pattern to construct and customize test data objects in .NET solutions. The skill covers naming conventions, static presets, the generic `TestDataBuilder<T>` base class, and `With()` customization — all of which are mentioned in the prompt.
+The prompt explicitly asks for a "TestDataBuilder" with "fluent With methods" and a "Random static preset." This directly matches the `dotnet-test-utils-testdata-builders` skill, which provides comprehensive guidelines for implementing TestDataBuilder classes using the builder pattern with static presets (Default, Random), fluent `With()` methods, and the generic `TestDataBuilder<T>` base class.
 
-Other skills considered:
-- **dotnet-test-utils-testdata-factories**: Related (factories generate base data for builders), but the prompt is about the *builder* class, not the factory.
-- **dotnet-test-utils-validation-methods**: Not relevant — the prompt is about constructing test data, not validating test results.
-- **dotnet-test-unit-integration**: About writing tests, not about test data construction utilities.
-- All other skills are clearly unrelated (handler development, HTTP controllers, fakes, skill evals).
+I also considered `dotnet-test-utils-testdata-factories` because the prompt mentions "uses Bogus to populate realistic fake data," which is the factory skill's domain. However, the builder skill explicitly states that builders delegate to factory classes for base instances, and the primary ask is a builder — not a factory. Per the builder skill's instructions, when the required factory class does not exist, it should be generated as well. So `dotnet-test-utils-testdata-builders` is the correct primary skill, and the factory is generated as a supporting dependency.
+
+Other skills were ruled out:
+- `dotnet-dev-handler` / `dotnet-dev-http-controller`: These are about production code (handlers, controllers), not test utilities.
+- `dotnet-test-unit-integration`: About writing integration tests, not test data utilities.
+- `dotnet-test-utils-testdoubles-fakes`: About creating test doubles/fakes, not test data builders.
+- `dotnet-test-utils-validation-methods`: About assertion/validation extension methods, not test data construction.
+- `skill-evals`: About evaluating skills, not generating code.
 
 ## Generated Output
 
-### TestDataBuilder\<T\> Base Class
+### 1. `TestDataBuilder<T>` Generic Base Class
+
+**File:** `ShopApi.Tests.Utils/TestData/Builders/TestDataBuilder.cs`
 
 ```csharp
 using Newtonsoft.Json;
 
-namespace MyApp.Tests.Utils.TestData.Builders;
+namespace ShopApi.Tests.Utils.TestData.Builders;
 
 public class TestDataBuilder<T>
 {
@@ -50,105 +55,64 @@ public class TestDataBuilder<T>
 }
 ```
 
-### AppointmentBuilder
+### 2. `OrderFactory` (Supporting TestDataFactory)
 
-```csharp
-using MyApp.Core.Appointments;
-using MyApp.Tests.Utils.TestData.Factories;
-
-namespace MyApp.Tests.Utils.TestData.Builders;
-
-public static class AppointmentBuilder
-{
-    public static TestDataBuilder<Appointment> Default
-        => new(AppointmentFactory.Default);
-
-    public static TestDataBuilder<Appointment> Random
-        => new(AppointmentFactory.Random);
-
-    public static TestDataBuilder<Appointment> Completed
-        => new(AppointmentFactory.Completed);
-
-    public static TestDataBuilder<Appointment> From(Appointment appointment)
-    {
-        return new TestDataBuilder<Appointment>(appointment);
-    }
-}
-```
-
-### AppointmentFactory
+**File:** `ShopApi.Tests.Utils/TestData/Factories/OrderFactory.cs`
 
 ```csharp
 using Bogus;
-using MyApp.Core.Appointments;
+using ShopApi.Core.Orders;
 
-namespace MyApp.Tests.Utils.TestData.Factories;
+namespace ShopApi.Tests.Utils.TestData.Factories;
 
-public static class AppointmentFactory
+public static class OrderFactory
 {
-    private static readonly Faker Faker = new();
+    private static readonly Faker<Order> Generator = new Faker<Order>()
+        .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.Title, faker => faker.Commerce.ProductName())
+        .RuleFor(x => x.TotalAmount, faker => faker.Finance.Amount(1, 5000))
+        .RuleFor(x => x.CustomerId, faker => faker.Database.Random.Uuid())
+        .RuleFor(x => x.CreationDate, faker =>
+        {
+            var dt = faker.Date.Recent();
+            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
+        });
 
-    public static Appointment Default => new()
+    public static Order Default => new()
     {
-        Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
-        Title = "Default Appointment",
-        Description = "Default appointment description",
-        StartDate = new DateTime(2026, 1, 15, 10, 0, 0, DateTimeKind.Utc),
-        EndDate = new DateTime(2026, 1, 15, 11, 0, 0, DateTimeKind.Utc),
-        Location = "Office",
-        Status = AppointmentStatus.Scheduled,
-        CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        Id = new Guid("11111111-aaaa-aaaa-aaaa-111111111111"),
+        Title = "Default Order Title",
+        TotalAmount = 99.99m,
+        CustomerId = new Guid("22222222-bbbb-bbbb-bbbb-222222222222"),
+        CreationDate = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
     };
 
-    public static Appointment Random => new()
-    {
-        Id = Faker.Random.Guid(),
-        Title = Faker.Lorem.Sentence(3),
-        Description = Faker.Lorem.Paragraph(),
-        StartDate = Faker.Date.Future(1, DateTime.UtcNow),
-        EndDate = Faker.Date.Future(1, DateTime.UtcNow.AddHours(1)),
-        Location = Faker.Address.FullAddress(),
-        Status = Faker.PickRandom<AppointmentStatus>(),
-        CreatedAt = Faker.Date.Recent(30)
-    };
-
-    public static Appointment Completed => new()
-    {
-        Id = Faker.Random.Guid(),
-        Title = Faker.Lorem.Sentence(3),
-        Description = Faker.Lorem.Paragraph(),
-        StartDate = Faker.Date.Past(1, DateTime.UtcNow.AddDays(-1)),
-        EndDate = Faker.Date.Past(1, DateTime.UtcNow),
-        Location = Faker.Address.FullAddress(),
-        Status = AppointmentStatus.Completed,
-        CreatedAt = Faker.Date.Past(2)
-    };
+    public static Order Random => Generator.Generate();
 }
 ```
 
-### Appointment Domain Entity (for reference)
+### 3. `OrderBuilder` (TestDataBuilder)
+
+**File:** `ShopApi.Tests.Utils/TestData/Builders/OrderBuilder.cs`
 
 ```csharp
-namespace MyApp.Core.Appointments;
+using ShopApi.Core.Orders;
+using ShopApi.Tests.Utils.TestData.Factories;
 
-public class Appointment
-{
-    public Guid Id { get; set; }
-    public string Title { get; set; } = string.Empty;
-    public string Description { get; set; } = string.Empty;
-    public DateTime StartDate { get; set; }
-    public DateTime EndDate { get; set; }
-    public string Location { get; set; } = string.Empty;
-    public AppointmentStatus Status { get; set; }
-    public DateTime CreatedAt { get; set; }
-}
+namespace ShopApi.Tests.Utils.TestData.Builders;
 
-public enum AppointmentStatus
+public static class OrderBuilder
 {
-    Scheduled,
-    InProgress,
-    Completed,
-    Cancelled
+    public static TestDataBuilder<Order> Default
+        => new(OrderFactory.Default);
+
+    public static TestDataBuilder<Order> Random
+        => new(OrderFactory.Random);
+
+    public static TestDataBuilder<Order> From(Order order)
+    {
+        return new TestDataBuilder<Order>(order);
+    }
 }
 ```
 
@@ -156,24 +120,21 @@ public enum AppointmentStatus
 
 ```csharp
 // Build with default values
-var defaultAppointment = AppointmentBuilder.Default.Build();
+var defaultOrder = OrderBuilder.Default.Build();
 
-// Build with random values
-var randomAppointment = AppointmentBuilder.Random.Build();
+// Build with random (Bogus-generated) values
+var randomOrder = OrderBuilder.Random.Build();
 
-// Build a completed appointment
-var completedAppointment = AppointmentBuilder.Completed.Build();
-
-// Customize with With()
-var customAppointment = AppointmentBuilder.Random
-    .With(a => a.Title = "Team Standup")
-    .With(a => a.Location = "Conference Room B")
-    .With(a => a.Status = AppointmentStatus.Scheduled)
+// Customize individual properties using fluent With methods
+var customOrder = OrderBuilder.Random
+    .With(o => o.Title = "Special Promo Order")
+    .With(o => o.TotalAmount = 249.95m)
+    .With(o => o.CustomerId = new Guid("33333333-cccc-cccc-cccc-333333333333"))
     .Build();
 
-// Build from an existing appointment
-var existingAppointment = AppointmentBuilder.Default.Build();
-var modified = AppointmentBuilder.From(existingAppointment)
-    .With(a => a.Status = AppointmentStatus.Cancelled)
+// Build from an existing order instance
+var existingOrder = GetExistingOrder();
+var modifiedOrder = OrderBuilder.From(existingOrder)
+    .With(o => o.TotalAmount = 0m)
     .Build();
 ```

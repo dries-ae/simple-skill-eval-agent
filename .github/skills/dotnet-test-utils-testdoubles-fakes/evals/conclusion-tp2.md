@@ -1,75 +1,529 @@
 # Evaluation Conclusion
 
 ## Metadata
-- **Test Prompt:** "How would I set up a fake for our INotificationService interface so I can use it in unit integration tests? The service has two methods: SendEmailAsync(string recipient, string subject, string body) which returns Task<bool>, and ValidateRecipientAsync(string email) which returns Task<bool>. We're using ports and adapters in our HealthCare.Api project and I need this to plug into our existing AppFactory that extends WebApplicationFactory."
+- **Test Prompt:** "How would I set up a Fake for our INotificationService in a healthcare .NET project? The service has async methods SendEmailAsync(string recipient, string message) returning Task<bool> and ValidateRecipientAsync(string recipient) returning Task<bool>. We're using the ports and adapters architecture and NSubstitute for our test doubles."
 - **Skill:** `dotnet-test-utils-testdoubles-fakes`
 - **Test case type:** Positive
-
-## Skill Selection Assessment
-
-- **Skill selected in natural run:** `dotnet-test-utils-testdoubles-fakes`
-- **Expected selection:** `dotnet-test-utils-testdoubles-fakes`
-- **Selection result:** ✅ Correct
-- **Selection reasoning:** The prompt contains multiple strong signal terms that directly match the skill description: "fake", "INotificationService interface", "unit integration tests", "ports and adapters", and "WebApplicationFactory". The natural runner correctly identified these as mapping to the test doubles/fakes skill rather than any other skill in the workspace.
-
-## Guardrail Assessment
-
-| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
-|---|-----------|----------|---------|------------|---------------|--------------|
-| G1 | Class named `Fake[PortName]` | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G2 | Namespace `[Namespace].Tests.Utils.TestDoubles.Fakes` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G3 | Expose `Substitute` property typed as port interface | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G4 | Repository fakes: in-memory `List<T>` collection | Structure | N/A | N/A | N/A | N/A |
-| G5 | Service fakes: NO in-memory collections | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G6 | Constructor: init via `Substitute.For<T>()` and call `Initialise()` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G7 | `using NSubstitute;` and `using NSubstitute.ClearExtensions;` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G8 | `Initialise()` with `ClearSubstitute()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G9 | Default behaviors in `Initialise()` via `.Returns()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G10 | Repository fakes: `Given()` helper | Required elements | N/A | N/A | N/A | N/A |
-| G11 | Repository fakes: `Get(Guid)` helper | Required elements | N/A | N/A | N/A | N/A |
-| G12 | Mutating methods update collection | Code style | N/A | N/A | N/A | N/A |
-| G13 | `Arg.Any<T>()` for argument matching | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G14 | `x.Arg<T>()` for argument extraction | Code style | N/A | N/A | N/A | N/A |
-| G15 | LINQ queries on in-memory collection | Code style | N/A | N/A | N/A | N/A |
-| G16 | `Task.FromResult(value)` for `Task<T>` | Code style | N/A | N/A | N/A | N/A |
-| G17 | `Task<bool>` auto-wrapping with `.Returns(_ => true/false)` | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G18 | `Expression<Func<T,bool>>` uses `.Compile()` | Code style | N/A | N/A | N/A | N/A |
-| G19 | Prefer `Returns(_ => value)` lambda syntax | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G20 | Fakes for outgoing ports in ports and adapters | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
-| G21 | WAF integration: `ConfigureTestServices`, `RemoveAll` + `AddSingleton`/`AddTransient` | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G22 | Override behavior via `Substitute` property with `.Returns()`, `.Throws()` | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-| G23 | NSubstitute verification: `Received(n)`, `DidNotReceive()`, `Arg.Is<T>()` | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
-
-### Guardrail Failure Details
-
-- **G2 (Without Skill):** Namespace is `HealthCare.Api.Tests.Fakes` instead of the required `HealthCare.Api.Tests.Utils.TestDoubles.Fakes`.
-- **G3 (Without Skill):** No `Substitute` property. The class directly implements `INotificationService` as a hand-rolled fake instead of wrapping an NSubstitute proxy.
-- **G5 (Without Skill):** The service fake contains in-memory collections (`_sentEmails` list and `_validRecipients` hashset) despite being a service that does not manage state.
-- **G6 (Without Skill):** Constructor does not use `NSubstitute.Substitute.For<T>()` and does not call `Initialise()`. The class is a hand-rolled implementation.
-- **G7 (Without Skill):** The main fake implementation does not include `using NSubstitute;` or `using NSubstitute.ClearExtensions;` directives. NSubstitute is only mentioned as an alternative approach at the end.
-- **G8 (Without Skill):** Has a `Reset()` method instead of `Initialise()`, and does not call `Substitute.ClearSubstitute()`.
-- **G9 (Without Skill):** No `Initialise()` method exists. Default behaviors are set via private fields and setter methods rather than NSubstitute `.Returns()` calls.
-- **G13 (Without Skill):** No NSubstitute `Arg.Any<T>()` usage in the main fake implementation.
-- **G17 (Without Skill):** Uses `Task.FromResult()` in the hand-rolled fake instead of leveraging NSubstitute auto-wrapping with `.Returns(_ => true/false)`.
-- **G19 (Without Skill):** No NSubstitute `.Returns()` calls in the main fake; the alternative section uses `.Returns(true)` without lambda syntax.
-- **G21 (Without Skill):** Uses `ConfigureServices` instead of `ConfigureTestServices`, uses manual `services.Remove(descriptor)` instead of `RemoveAll`, and registers the fake instance directly instead of the `Substitute` property.
-- **G22 (Without Skill):** Test behavior is overridden via custom setter methods (`SetSendEmailResult`, `SetValidateRecipientResult`) instead of accessing a `Substitute` property with NSubstitute `.Returns()`.
-- **G23 (Without Skill):** Tests use `Assert.Single()` and direct property checks for verification instead of NSubstitute `Received(n)`, `DidNotReceive()`, and `Arg.Is<T>()` patterns.
-
-## Summary
-
-- **Total guardrails evaluated:** 15 (8 not applicable)
-- **Skill selection:** ✅ Correct
-- **Natural pass rate:** 15/15 (100%)
-- **With-skill pass rate:** 15/15 (100%)
-- **Without-skill pass rate:** 2/15 (13%)
-- **Guardrails uniquely enforced by skill:** G2, G3, G5, G6, G7, G8, G9, G13, G17, G19, G21, G22, G23
-- **Guardrails violated despite skill:** none
-- **Guardrails followed without skill:** G1, G20
-- **Natural vs with-skill alignment:** 100%
 
 ## Verdict
 
 SKILL EFFECTIVE
 
-The skill was correctly selected in the natural run, with all key terms in the prompt (fake, outgoing port, unit integration tests, WebApplicationFactory, ports and adapters) mapping directly to the skill description. Both the natural and with-skill outputs achieved 100% compliance across all 15 applicable guardrails, while the without-skill output passed only 2 of 15 — producing a fundamentally different artifact (a hand-rolled fake implementing the interface directly) that violates the NSubstitute-based architecture pattern prescribed by the skill. The 13 guardrails uniquely enforced by the skill demonstrate strong, measurable impact.
+The skill was correctly selected in the natural run and both with-skill and natural outputs achieved 100% guardrail compliance (14/14), while the without-skill output only achieved 29% (4/14). The skill provides decisive value by enforcing the correct naming convention for the `Substitute` property, the `Initialise()` method pattern with `ClearSubstitute()`, the lambda `Returns(_ => value)` syntax, the correct namespace structure, and the service-pattern guidance of not adding helper methods.
+
+## Summary
+
+- **Total guardrails evaluated:** 20 (14 applicable, 6 N/A)
+- **Skill selection:** ✅ Correct
+- **Natural pass rate:** 14/14 (100%)
+- **With-skill pass rate:** 14/14 (100%)
+- **Without-skill pass rate:** 4/14 (29%)
+- **Guardrails uniquely enforced by skill:** G2, G5, G6, G8, G9, G15, G16, G17, G18, G19
+- **Guardrails violated despite skill:** none
+- **Guardrails followed without skill:** G1, G4, G12, G20
+- **Natural vs with-skill alignment:** 100%
+
+## Skill Selection Assessment
+
+- **Skill selected in natural run:** `dotnet-test-utils-testdoubles-fakes`
+- **Expected selection:** `dotnet-test-utils-testdoubles-fakes` (positive)
+- **Selection result:** ✅ Correct
+- **Selection reasoning:** The prompt explicitly asks about creating a "Fake" for an outgoing port (`INotificationService`) in a .NET project using "ports and adapters architecture" with "NSubstitute". These keywords directly match the skill's description, making selection unambiguous.
+
+## Guardrail Assessment
+
+| # | Guardrail | Category | Natural | With Skill | Without Skill | Skill Impact |
+|---|-----------|----------|---------|------------|---------------|--------------|
+| G1 | Fake class must be named `Fake[PortName]` | Naming | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G2 | Class must expose a `Substitute` property typed as the port interface | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G3 | Repository Fakes must maintain an in-memory `List<T>` collection | Structure | N/A | N/A | N/A | N/A |
+| G4 | Service Fakes typically do NOT maintain in-memory collections | Structure | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G5 | Constructor must initialize substitute using `NSubstitute.Substitute.For<T>()` and call `Initialise()` | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G6 | Required using directives: `using NSubstitute;` and `using NSubstitute.ClearExtensions;` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G7 | `Initialise()` must reset in-memory collection using `[]` syntax | Structure | N/A | N/A | N/A | N/A |
+| G8 | `Initialise()` must call `Substitute.ClearSubstitute()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G9 | `Initialise()` must set up default method behaviors using `.Returns()` or `.ReturnsForAnyArgs()` | Required elements | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G10 | Mutating methods must update in-memory collection | Code style | N/A | N/A | N/A | N/A |
+| G11 | Query methods must return data from in-memory collection | Code style | N/A | N/A | N/A | N/A |
+| G12 | Async `Task<bool>` methods leverage NSubstitute auto-wrap | Code style | ✅ Pass | ✅ Pass | ✅ Pass | None |
+| G13 | `Expression<Func<T, bool>>` parameters must use `.Compile()` | Code style | N/A | N/A | N/A | N/A |
+| G14 | Repository Fakes must provide `Given()` and `Get()` helper methods | Required elements | N/A | N/A | N/A | N/A |
+| G15 | Service Fakes typically only need default behavior in `Initialise()` — no helper methods | Structure | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G16 | Fakes must integrate via WebApplicationFactory using `ConfigureTestServices` | Architecture | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G17 | Prefer `Returns(_ => value)` lambda syntax over `Returns(value)` | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G18 | Use `Arg.Any<T>()` in `Initialise()` for flexible defaults | Code style | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G19 | Namespace must follow `[Namespace].Tests.Utils.TestDoubles.Fakes` | Naming | ✅ Pass | ✅ Pass | ❌ Fail | Positive |
+| G20 | Fakes replace outgoing ports in ports and adapters architecture | Architecture | ✅ Pass | ✅ Pass | ✅ Pass | None |
+
+### Guardrail Failure Details
+
+- **G2:** Class must expose a `Substitute` property typed as the port interface
+    - **(Without-skill):** The property is named `Instance` instead of `Substitute`. The guardrail requires the property to be named `Substitute`.
+
+- **G5:** Constructor must initialize the substitute using `NSubstitute.Substitute.For<T>()` and call an `Initialise()` method
+    - **(Without-skill):** The constructor uses `Substitute.For<INotificationService>()` (not fully qualified with `NSubstitute.`) and does not call an `Initialise()` method. Default behaviors are set up inline in the constructor instead.
+
+- **G6:** Required using directives: `using NSubstitute;` and `using NSubstitute.ClearExtensions;`
+    - **(Without-skill):** Only includes `using NSubstitute;`. The `using NSubstitute.ClearExtensions;` directive is missing because `ClearSubstitute()` is never called.
+
+- **G8:** `Initialise()` must call `Substitute.ClearSubstitute()` to reset NSubstitute state
+    - **(Without-skill):** There is no `Initialise()` method and `ClearSubstitute()` is never called. This means NSubstitute state cannot be reset between tests.
+
+- **G9:** `Initialise()` must set up default method behaviors using `.Returns()` or `.ReturnsForAnyArgs()`
+    - **(Without-skill):** Default behaviors are set up in the constructor, but there is no `Initialise()` method. The guardrail requires these defaults to be in `Initialise()` so they can be re-applied when resetting between tests.
+
+- **G15:** Service Fakes typically only need default behavior setup in `Initialise()` — no helper methods required
+    - **(Without-skill):** The class includes nine helper methods (`SetupSendEmailSuccess`, `SetupSendEmailFailure`, `SetupSendEmailFailureForAll`, `SetupValidateRecipientSuccess`, `SetupValidateRecipientFailure`, `SetupSendEmailThrows`, `VerifySendEmailWasCalled`, `VerifySendEmailWasNotCalled`, `VerifyValidateRecipientWasCalled`). The skill pattern delegates behavior overrides and verification to the test code directly using NSubstitute APIs on the `Substitute` property.
+
+- **G16:** Fakes must integrate into test fixtures via WebApplicationFactory, registered through `ConfigureTestServices`
+    - **(Without-skill):** Uses `ConfigureServices` instead of `ConfigureTestServices` and manually finds and removes the service descriptor instead of using `RemoveAll`. The guardrail specifies `ConfigureTestServices` for proper test service replacement.
+
+- **G17:** Prefer `Returns(_ => value)` lambda syntax over `Returns(value)`
+    - **(Without-skill):** Uses `.Returns(Task.FromResult(true))` throughout instead of the preferred `.Returns(_ => true)` lambda syntax.
+
+- **G18:** Use `Arg.Any<T>()` in `Initialise()` for flexible defaults
+    - **(Without-skill):** While `Arg.Any<string>()` is used in the constructor defaults, there is no `Initialise()` method. The guardrail specifically requires `Arg.Any<T>()` to be used in `Initialise()`.
+
+- **G19:** Namespace must follow the pattern `[YourNamespace].Tests.Utils.TestDoubles.Fakes`
+    - **(Without-skill):** Uses `namespace Healthcare.Tests.Fakes;` which omits the `Utils.TestDoubles` segments. Expected `Healthcare.Tests.Utils.TestDoubles.Fakes`.
+
+## Generated Outputs
+### Natural
+
+`INotificationService` is a **service** (it performs operations without managing a data collection), so following the Service Pattern Template — no in-memory collection, just default behavior setup via NSubstitute.
+
+```csharp
+using NSubstitute;
+using NSubstitute.ClearExtensions;
+using Healthcare.Adapters.Services;
+
+namespace Healthcare.Tests.Utils.TestDoubles.Fakes;
+
+public class FakeNotificationService
+{
+    public INotificationService Substitute { get; }
+
+    public FakeNotificationService()
+    {
+        Substitute = NSubstitute.Substitute.For<INotificationService>();
+        Initialise();
+    }
+
+    public void Initialise()
+    {
+        Substitute.ClearSubstitute();
+
+        // Async method returning Task<bool> - default to successful send
+        Substitute
+            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(_ => true);
+
+        // Async method returning Task<bool> - default to valid recipient
+        Substitute
+            .ValidateRecipientAsync(Arg.Any<string>())
+            .Returns(_ => true);
+    }
+}
+```
+
+### Integration with Test Fixture
+
+Register the Fake in your `AppFactory` (or equivalent `WebApplicationFactory`-based fixture):
+
+```csharp
+public class AppFactory : WebApplicationFactory<IApiMarker>
+{
+    public FakeNotificationService FakeNotificationService { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll(typeof(INotificationService));
+            services.AddTransient<INotificationService>(_ =>
+                FakeNotificationService.Substitute);
+        });
+    }
+}
+```
+
+### Usage in Tests
+
+```csharp
+public class NotificationTests
+{
+    private readonly ApiFixture _fixture;
+
+    public NotificationTests(ApiFixture fixture)
+    {
+        _fixture = fixture;
+        _fixture.FakeNotificationService.Initialise();
+    }
+
+    [Fact]
+    public async Task Should_Send_Email_Successfully()
+    {
+        // Arrange - default behavior returns true, no override needed
+
+        // Act
+        var response = await _httpClient.PostAsync("/api/notifications/send", ...);
+
+        // Assert - verify the service was called with expected arguments
+        await _fixture.FakeNotificationService.Substitute
+            .Received(1)
+            .SendEmailAsync("expected@recipient.com", Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task Should_Handle_Invalid_Recipient()
+    {
+        // Arrange - override default behavior for this test
+        _fixture.FakeNotificationService.Substitute
+            .ValidateRecipientAsync(Arg.Any<string>())
+            .Returns(_ => false);
+
+        // Act
+        var response = await _httpClient.PostAsync("/api/notifications/send", ...);
+
+        // Assert
+        await _fixture.FakeNotificationService.Substitute
+            .DidNotReceive()
+            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task Should_Handle_Send_Failure()
+    {
+        // Arrange - simulate a send failure
+        _fixture.FakeNotificationService.Substitute
+            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(_ => false);
+
+        // Act
+        var response = await _httpClient.PostAsync("/api/notifications/send", ...);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+    }
+}
+```
+
+### With Skill
+
+### FakeNotificationService
+
+Since `INotificationService` is a **service** (performs operations without managing data), the Fake follows the Service Pattern Template — no in-memory collection, just NSubstitute behavior setup.
+
+```csharp
+using NSubstitute;
+using NSubstitute.ClearExtensions;
+using Healthcare.Adapters.Services;
+
+namespace Healthcare.Tests.Utils.TestDoubles.Fakes;
+
+public class FakeNotificationService
+{
+    public INotificationService Substitute { get; }
+
+    public FakeNotificationService()
+    {
+        Substitute = NSubstitute.Substitute.For<INotificationService>();
+        Initialise();
+    }
+
+    public void Initialise()
+    {
+        Substitute.ClearSubstitute();
+
+        // Async method returning Task<bool> - NSubstitute auto-wraps in Task
+        Substitute
+            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(_ => true);
+
+        Substitute
+            .ValidateRecipientAsync(Arg.Any<string>())
+            .Returns(_ => true);
+    }
+}
+```
+
+### Integration with AppFactory
+
+Register the Fake in the test fixture using `WebApplicationFactory`:
+
+```csharp
+public class AppFactory : WebApplicationFactory<IApiMarker>
+{
+    public FakeNotificationService FakeNotificationService { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll(typeof(INotificationService));
+            services.AddTransient<INotificationService>(_ =>
+                FakeNotificationService.Substitute);
+        });
+    }
+}
+```
+
+### Usage in Tests
+
+```csharp
+public class NotificationTests
+{
+    private readonly ApiFixture _fixture;
+
+    public NotificationTests(ApiFixture fixture)
+    {
+        _fixture = fixture;
+        // Reset fake between tests
+        _fixture.FakeNotificationService.Initialise();
+    }
+
+    [Fact]
+    public async Task Should_Send_Email_To_Valid_Recipient()
+    {
+        // Arrange - defaults already return true for both methods
+
+        // Act
+        var response = await _httpClient.PostAsync(...);
+
+        // Assert - verify interactions
+        await _fixture.FakeNotificationService.Substitute
+            .Received(1).SendEmailAsync("doctor@hospital.com", Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task Should_Fail_When_Recipient_Is_Invalid()
+    {
+        // Arrange - override default behavior for this test
+        _fixture.FakeNotificationService.Substitute
+            .ValidateRecipientAsync(Arg.Any<string>())
+            .Returns(_ => false);
+
+        // Act
+        var response = await _httpClient.PostAsync(...);
+
+        // Assert - verify SendEmailAsync was never called
+        await _fixture.FakeNotificationService.Substitute
+            .DidNotReceive().SendEmailAsync(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task Should_Handle_Email_Send_Failure()
+    {
+        // Arrange - simulate send failure
+        _fixture.FakeNotificationService.Substitute
+            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(_ => false);
+
+        // Act
+        var response = await _httpClient.PostAsync(...);
+
+        // Assert
+        // ... verify appropriate error handling
+    }
+}
+```
+
+### Without Skill
+
+### Interface Definition (Port)
+
+```csharp
+namespace Healthcare.Application.Ports;
+
+public interface INotificationService
+{
+    Task<bool> SendEmailAsync(string recipient, string message);
+    Task<bool> ValidateRecipientAsync(string recipient);
+}
+```
+
+### Fake Implementation Using NSubstitute
+
+Create a fake wrapper class that encapsulates the NSubstitute mock and provides convenient setup methods for your tests:
+
+```csharp
+using NSubstitute;
+using Healthcare.Application.Ports;
+
+namespace Healthcare.Tests.Fakes;
+
+public class FakeNotificationService
+{
+    public INotificationService Instance { get; }
+
+    public FakeNotificationService()
+    {
+        Instance = Substitute.For<INotificationService>();
+
+        // Set up sensible defaults
+        Instance.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(Task.FromResult(true));
+
+        Instance.ValidateRecipientAsync(Arg.Any<string>())
+            .Returns(Task.FromResult(true));
+    }
+
+    public void SetupSendEmailSuccess(string recipient, string message)
+    {
+        Instance.SendEmailAsync(recipient, message)
+            .Returns(Task.FromResult(true));
+    }
+
+    public void SetupSendEmailFailure(string recipient, string message)
+    {
+        Instance.SendEmailAsync(recipient, message)
+            .Returns(Task.FromResult(false));
+    }
+
+    public void SetupSendEmailFailureForAll()
+    {
+        Instance.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
+            .Returns(Task.FromResult(false));
+    }
+
+    public void SetupValidateRecipientSuccess(string recipient)
+    {
+        Instance.ValidateRecipientAsync(recipient)
+            .Returns(Task.FromResult(true));
+    }
+
+    public void SetupValidateRecipientFailure(string recipient)
+    {
+        Instance.ValidateRecipientAsync(recipient)
+            .Returns(Task.FromResult(false));
+    }
+
+    public void SetupSendEmailThrows<TException>(string recipient, string message)
+        where TException : Exception, new()
+    {
+        Instance.SendEmailAsync(recipient, message)
+            .Returns<bool>(_ => throw new TException());
+    }
+
+    public async Task VerifySendEmailWasCalled(string recipient, string message)
+    {
+        await Instance.Received(1).SendEmailAsync(recipient, message);
+    }
+
+    public async Task VerifySendEmailWasNotCalled()
+    {
+        await Instance.DidNotReceive().SendEmailAsync(Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    public async Task VerifyValidateRecipientWasCalled(string recipient)
+    {
+        await Instance.Received(1).ValidateRecipientAsync(recipient);
+    }
+}
+```
+
+### Registering the Fake in a Test Fixture
+
+If you are using `WebApplicationFactory` for integration-style tests, register the fake in your test fixture:
+
+```csharp
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Healthcare.Application.Ports;
+using Healthcare.Tests.Fakes;
+
+namespace Healthcare.Tests;
+
+public class TestFixture : WebApplicationFactory<Program>
+{
+    public FakeNotificationService FakeNotificationService { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureServices(services =>
+        {
+            // Remove the real registration
+            var descriptor = services.SingleOrDefault(
+                d => d.ServiceType == typeof(INotificationService));
+
+            if (descriptor != null)
+                services.Remove(descriptor);
+
+            // Register the fake
+            services.AddSingleton<INotificationService>(FakeNotificationService.Instance);
+        });
+    }
+}
+```
+
+### Usage in a Test
+
+```csharp
+using Xunit;
+using Healthcare.Tests.Fakes;
+
+namespace Healthcare.Tests;
+
+public class NotificationTests : IClassFixture<TestFixture>
+{
+    private readonly TestFixture _fixture;
+    private readonly HttpClient _client;
+
+    public NotificationTests(TestFixture fixture)
+    {
+        _fixture = fixture;
+        _client = fixture.CreateClient();
+    }
+
+    [Fact]
+    public async Task SendNotification_WithValidRecipient_ReturnsSuccess()
+    {
+        // Arrange
+        var recipient = "doctor@hospital.com";
+        var message = "Patient lab results are ready.";
+
+        _fixture.FakeNotificationService.SetupValidateRecipientSuccess(recipient);
+        _fixture.FakeNotificationService.SetupSendEmailSuccess(recipient, message);
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/notifications", new
+        {
+            Recipient = recipient,
+            Message = message
+        });
+
+        // Assert
+        response.EnsureSuccessStatusCode();
+        await _fixture.FakeNotificationService.VerifySendEmailWasCalled(recipient, message);
+    }
+
+    [Fact]
+    public async Task SendNotification_WithInvalidRecipient_ReturnsBadRequest()
+    {
+        // Arrange
+        var recipient = "invalid-email";
+        var message = "Test message";
+
+        _fixture.FakeNotificationService.SetupValidateRecipientFailure(recipient);
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/notifications", new
+        {
+            Recipient = recipient,
+            Message = message
+        });
+
+        // Assert
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
+        await _fixture.FakeNotificationService.VerifySendEmailWasNotCalled();
+    }
+}
+```
+
+### Summary
+
+- **`FakeNotificationService`** wraps an NSubstitute mock of `INotificationService` and provides helper methods for setting up return values and verifying calls.
+- Default behavior returns `true` for both methods so tests only need to configure the cases they care about.
+- The fake is registered in the DI container via the `TestFixture`, replacing the real adapter implementation.
+- This follows the ports and adapters pattern: the `INotificationService` is an outgoing port, the real implementation is an adapter, and the fake substitutes it during testing.

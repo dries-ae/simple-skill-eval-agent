@@ -1,22 +1,30 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I need a builder class for constructing Order test data objects in my .NET test project. It should use the builder pattern with fluent methods like WithCustomerName, WithTotalAmount, and WithStatus so I can easily create Order instances in my tests with sensible defaults."
+- **Test Prompt:** "Write a TestDataBuilder for the Order entity in our e-commerce .NET project. The Order has properties: Guid Id, string CustomerName, DateTime OrderDate, decimal TotalAmount, and List<OrderLine> Lines. I need static presets for a ValidOrder and an EmptyOrder."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** 2026-03-24
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
 ```csharp
+public class OrderLine
+{
+    public Guid Id { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+}
+
 public class Order
 {
     public Guid Id { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    public DateTime OrderDate { get; set; }
     public decimal TotalAmount { get; set; }
-    public string Status { get; set; } = string.Empty;
-    public DateTime CreatedAt { get; set; }
+    public List<OrderLine> Lines { get; set; } = new();
 }
 ```
 
@@ -24,10 +32,45 @@ public class Order
 public class OrderBuilder
 {
     private Guid _id = Guid.NewGuid();
-    private string _customerName = "John Doe";
-    private decimal _totalAmount = 99.99m;
-    private string _status = "Pending";
-    private DateTime _createdAt = DateTime.UtcNow;
+    private string _customerName = "Default Customer";
+    private DateTime _orderDate = DateTime.UtcNow;
+    private decimal _totalAmount = 0m;
+    private List<OrderLine> _lines = new();
+
+    public static OrderBuilder ValidOrder()
+    {
+        var line1 = new OrderLine
+        {
+            Id = Guid.NewGuid(),
+            ProductName = "Widget A",
+            Quantity = 2,
+            UnitPrice = 25.00m
+        };
+        var line2 = new OrderLine
+        {
+            Id = Guid.NewGuid(),
+            ProductName = "Widget B",
+            Quantity = 1,
+            UnitPrice = 50.00m
+        };
+
+        return new OrderBuilder()
+            .WithId(Guid.NewGuid())
+            .WithCustomerName("John Doe")
+            .WithOrderDate(new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc))
+            .WithTotalAmount(100.00m)
+            .WithLines(new List<OrderLine> { line1, line2 });
+    }
+
+    public static OrderBuilder EmptyOrder()
+    {
+        return new OrderBuilder()
+            .WithId(Guid.Empty)
+            .WithCustomerName(string.Empty)
+            .WithOrderDate(default)
+            .WithTotalAmount(0m)
+            .WithLines(new List<OrderLine>());
+    }
 
     public OrderBuilder WithId(Guid id)
     {
@@ -41,21 +84,27 @@ public class OrderBuilder
         return this;
     }
 
+    public OrderBuilder WithOrderDate(DateTime orderDate)
+    {
+        _orderDate = orderDate;
+        return this;
+    }
+
     public OrderBuilder WithTotalAmount(decimal totalAmount)
     {
         _totalAmount = totalAmount;
         return this;
     }
 
-    public OrderBuilder WithStatus(string status)
+    public OrderBuilder WithLines(List<OrderLine> lines)
     {
-        _status = status;
+        _lines = lines;
         return this;
     }
 
-    public OrderBuilder WithCreatedAt(DateTime createdAt)
+    public OrderBuilder AddLine(OrderLine line)
     {
-        _createdAt = createdAt;
+        _lines.Add(line);
         return this;
     }
 
@@ -65,9 +114,9 @@ public class OrderBuilder
         {
             Id = _id,
             CustomerName = _customerName,
+            OrderDate = _orderDate,
             TotalAmount = _totalAmount,
-            Status = _status,
-            CreatedAt = _createdAt
+            Lines = _lines
         };
     }
 }
@@ -76,25 +125,29 @@ public class OrderBuilder
 ### Usage Examples
 
 ```csharp
-// Create an order with all defaults
-var defaultOrder = new OrderBuilder().Build();
+// Create a valid order using the preset
+var validOrder = OrderBuilder.ValidOrder().Build();
 
-// Create an order with a specific customer name and amount
-var customOrder = new OrderBuilder()
+// Create an empty order using the preset
+var emptyOrder = OrderBuilder.EmptyOrder().Build();
+
+// Customize a valid order
+var customOrder = OrderBuilder.ValidOrder()
     .WithCustomerName("Jane Smith")
-    .WithTotalAmount(250.00m)
+    .WithTotalAmount(200.00m)
     .Build();
 
-// Create a completed order
-var completedOrder = new OrderBuilder()
-    .WithCustomerName("Bob Johnson")
-    .WithTotalAmount(149.95m)
-    .WithStatus("Completed")
-    .Build();
-
-// Create a cancelled order with a specific date
-var cancelledOrder = new OrderBuilder()
-    .WithStatus("Cancelled")
-    .WithCreatedAt(new DateTime(2026, 1, 15, 10, 30, 0, DateTimeKind.Utc))
+// Build from scratch
+var order = new OrderBuilder()
+    .WithCustomerName("Alice")
+    .WithOrderDate(DateTime.UtcNow)
+    .WithTotalAmount(75.50m)
+    .AddLine(new OrderLine
+    {
+        Id = Guid.NewGuid(),
+        ProductName = "Gadget",
+        Quantity = 3,
+        UnitPrice = 25.17m
+    })
     .Build();
 ```

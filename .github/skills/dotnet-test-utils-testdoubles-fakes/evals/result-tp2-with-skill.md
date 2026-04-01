@@ -1,24 +1,24 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "How would I set up a fake for our INotificationService interface so I can use it in unit integration tests? The service has two methods: SendEmailAsync(string recipient, string subject, string body) which returns Task<bool>, and ValidateRecipientAsync(string email) which returns Task<bool>. We're using ports and adapters in our HealthCare.Api project and I need this to plug into our existing AppFactory that extends WebApplicationFactory."
+- **Test Prompt:** "How would I set up a Fake for our INotificationService in a healthcare .NET project? The service has async methods SendEmailAsync(string recipient, string message) returning Task<bool> and ValidateRecipientAsync(string recipient) returning Task<bool>. We're using the ports and adapters architecture and NSubstitute for our test doubles."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-testdoubles-fakes`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
 ### FakeNotificationService
 
-This is a service-pattern Fake (no in-memory collection) since `INotificationService` performs operations without managing data.
+Since `INotificationService` is a **service** (performs operations without managing data), the Fake follows the Service Pattern Template — no in-memory collection, just NSubstitute behavior setup.
 
 ```csharp
 using NSubstitute;
 using NSubstitute.ClearExtensions;
-using HealthCare.Api.Adapters.Services;
+using Healthcare.Adapters.Services;
 
-namespace HealthCare.Api.Tests.Utils.TestDoubles.Fakes;
+namespace Healthcare.Tests.Utils.TestDoubles.Fakes;
 
 public class FakeNotificationService
 {
@@ -36,10 +36,9 @@ public class FakeNotificationService
 
         // Async method returning Task<bool> - NSubstitute auto-wraps in Task
         Substitute
-            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
+            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
             .Returns(_ => true);
 
-        // Async method returning Task<bool>
         Substitute
             .ValidateRecipientAsync(Arg.Any<string>())
             .Returns(_ => true);
@@ -49,14 +48,12 @@ public class FakeNotificationService
 
 ### Integration with AppFactory
 
-Register the Fake in your existing `AppFactory` that extends `WebApplicationFactory`:
+Register the Fake in the test fixture using `WebApplicationFactory`:
 
 ```csharp
 public class AppFactory : WebApplicationFactory<IApiMarker>
 {
     public FakeNotificationService FakeNotificationService { get; } = new();
-
-    // ... other existing Fake properties ...
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -65,8 +62,6 @@ public class AppFactory : WebApplicationFactory<IApiMarker>
             services.RemoveAll(typeof(INotificationService));
             services.AddTransient<INotificationService>(_ =>
                 FakeNotificationService.Substitute);
-
-            // ... other existing service registrations ...
         });
     }
 }
@@ -77,9 +72,9 @@ public class AppFactory : WebApplicationFactory<IApiMarker>
 ```csharp
 public class NotificationTests
 {
-    private readonly AppFactory _fixture;
+    private readonly ApiFixture _fixture;
 
-    public NotificationTests(AppFactory fixture)
+    public NotificationTests(ApiFixture fixture)
     {
         _fixture = fixture;
         // Reset fake between tests
@@ -87,24 +82,20 @@ public class NotificationTests
     }
 
     [Fact]
-    public async Task Should_Send_Email_Successfully()
+    public async Task Should_Send_Email_To_Valid_Recipient()
     {
-        // Arrange - default behavior returns true, no additional setup needed
+        // Arrange - defaults already return true for both methods
 
         // Act
         var response = await _httpClient.PostAsync(...);
 
-        // Assert - verify SendEmailAsync was called with expected arguments
+        // Assert - verify interactions
         await _fixture.FakeNotificationService.Substitute
-            .Received(1)
-            .SendEmailAsync(
-                Arg.Is<string>(r => r == "patient@example.com"),
-                Arg.Any<string>(),
-                Arg.Any<string>());
+            .Received(1).SendEmailAsync("doctor@hospital.com", Arg.Any<string>());
     }
 
     [Fact]
-    public async Task Should_Handle_Invalid_Recipient()
+    public async Task Should_Fail_When_Recipient_Is_Invalid()
     {
         // Arrange - override default behavior for this test
         _fixture.FakeNotificationService.Substitute
@@ -114,10 +105,9 @@ public class NotificationTests
         // Act
         var response = await _httpClient.PostAsync(...);
 
-        // Assert
+        // Assert - verify SendEmailAsync was never called
         await _fixture.FakeNotificationService.Substitute
-            .DidNotReceive()
-            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
+            .DidNotReceive().SendEmailAsync(Arg.Any<string>(), Arg.Any<string>());
     }
 
     [Fact]
@@ -125,14 +115,14 @@ public class NotificationTests
     {
         // Arrange - simulate send failure
         _fixture.FakeNotificationService.Substitute
-            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
+            .SendEmailAsync(Arg.Any<string>(), Arg.Any<string>())
             .Returns(_ => false);
 
         // Act
         var response = await _httpClient.PostAsync(...);
 
         // Assert
-        // ... verify appropriate error handling ...
+        // ... verify appropriate error handling
     }
 }
 ```

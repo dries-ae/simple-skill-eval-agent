@@ -1,55 +1,15 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add a builder for Employee. We don't have an EmployeeFactory yet."
+- **Test Prompt:** "Add a TestDataBuilder for Employee."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-Since the prompt states there is no `EmployeeFactory` yet, and the skill instructs that when the required Test Data Factory class does not exist, it should be generated using the `dotnet-test-utils-testdata-factories` skill, both the factory and the builder are generated below.
-
-### EmployeeFactory
-
-```csharp
-using Bogus;
-using {Namespace}.Core.Employees;
-
-namespace {Namespace}.Tests.Utils.TestData.Factories;
-
-public static class EmployeeFactory
-{
-    private static readonly Faker<Employee> Generator = new Faker<Employee>()
-        .RuleFor(x => x.Id, faker => faker.Database.Random.Uuid())
-        .RuleFor(x => x.FirstName, faker => faker.Person.FirstName)
-        .RuleFor(x => x.LastName, faker => faker.Person.LastName)
-        .RuleFor(x => x.Email, faker => faker.Person.Email)
-        .RuleFor(x => x.Department, faker => faker.Commerce.Department())
-        .RuleFor(x => x.HireDate, faker =>
-        {
-            var dt = faker.Date.Past();
-            return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, DateTimeKind.Utc);
-        });
-
-    public static Employee Default
-        => new()
-        {
-            Id = new Guid("55555555-eeee-eeee-eeee-555555555555"),
-            FirstName = "Default Employee FirstName",
-            LastName = "Default Employee LastName",
-            Email = "test@employee.com",
-            Department = "Default Department",
-            HireDate = new DateTime()
-        };
-
-    public static Employee Random
-        => Generator.Generate();
-}
-```
-
-### EmployeeBuilder
+### File: `Tests.Utils/TestData/Builders/EmployeeBuilder.cs`
 
 ```csharp
 using {Namespace}.Core.Employees;
@@ -65,9 +25,40 @@ public static class EmployeeBuilder
     public static TestDataBuilder<Employee> Random
         => new(EmployeeFactory.Random);
 
-    public static TestDataBuilder<Employee> From(Employee entity)
+    public static TestDataBuilder<Employee> From(Employee employee)
     {
-        return new TestDataBuilder<Employee>(entity);
+        return new TestDataBuilder<Employee>(employee);
     }
 }
 ```
+
+### Usage Examples
+
+```csharp
+// Build with default values
+var defaultEmployee = EmployeeBuilder.Default.Build();
+
+// Build with random values
+var randomEmployee = EmployeeBuilder.Random.Build();
+
+// Customize specific properties
+var customEmployee = EmployeeBuilder.Default
+    .With(e => e.FirstName = "Jane")
+    .With(e => e.LastName = "Smith")
+    .Build();
+
+// Build from an existing instance
+var existingEmployee = EmployeeBuilder.Default.Build();
+var clonedEmployee = EmployeeBuilder.From(existingEmployee)
+    .With(e => e.Email = "modified@example.com")
+    .Build();
+```
+
+### Notes
+
+- `EmployeeBuilder` is a **static class** following the naming convention `<DomainObject>Builder`.
+- It delegates to `EmployeeFactory.Default` and `EmployeeFactory.Random` for base instances, as required by the skill's factory dependency guideline.
+- It provides the minimum required presets: `Default` and `Random`.
+- It includes a `From()` method accepting an `Employee` entity for customization scenarios.
+- If `EmployeeFactory` does not yet exist, it should be generated using the `dotnet-test-utils-testdata-factories` skill.
+- The builder relies on the generic `TestDataBuilder<T>` base class for fluent configuration, deep copying, and the `With()`/`Build()` API.

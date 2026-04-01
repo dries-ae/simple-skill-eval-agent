@@ -1,19 +1,21 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I'm working on error handling tests for our healthcare API and I need reusable assertion helpers for ProblemDetails responses. We need to validate BadRequest, NotFound, and Forbidden error responses with their detail messages and instance paths. Some overloads should accept just the detail string, others should also take the instance."
+- **Test Prompt:** "How would I set up validation methods for ProblemDetails error responses in my HealthCareApi test project? I want methods to validate BadRequest, NotFound, and Forbidden responses, and some of those should accept an optional instance path parameter alongside the detail message."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-validation-methods`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
+
+Create a `ProblemDetailsValidation.cs` file in the `Tests.Utils/Validation/` folder of your test project:
 
 ```csharp
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 
-namespace HealthcareApi.Tests.Utils.Validation;
+namespace HealthCareApi.Tests.Utils.Validation;
 
 public static class ProblemDetailsValidation
 {
@@ -72,27 +74,47 @@ public static class ProblemDetailsValidation
 }
 ```
 
+### File Placement
+
+```
+HealthCareApi.Tests.Utils/
+  Validation/
+    ProblemDetailsValidation.cs
+```
+
 ### Usage Examples
 
 ```csharp
-// In a test method
+using HealthCareApi.Tests.Utils.Validation;
+using Microsoft.AspNetCore.Mvc;
+
+// Validate a BadRequest response without an instance path
 var problemDetails = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+problemDetails.ValidateBadRequest("Patient date of birth is required");
 
-// Validate BadRequest with detail only
-problemDetails.ValidateBadRequest("Patient ID is required");
+// Validate a BadRequest response with an instance path
+problemDetails.ValidateBadRequest("Invalid insurance number format", "/api/patients/42");
 
-// Validate BadRequest with detail and instance path
-problemDetails.ValidateBadRequest("Invalid date of birth format", "/api/patients/123");
-
-// Validate NotFound with detail only
+// Validate a NotFound response without an instance path
 problemDetails.ValidateNotFound("Patient not found");
 
-// Validate NotFound with detail and instance path
-problemDetails.ValidateNotFound("Appointment not found", "/api/appointments/456");
+// Validate a NotFound response with an instance path
+problemDetails.ValidateNotFound("Patient not found", "/api/patients/999");
 
-// Validate Forbidden with detail only
+// Validate a Forbidden response without an instance path
 problemDetails.ValidateForbidden("User is not authorized to access this patient record");
 
-// Validate Forbidden with detail and instance path
-problemDetails.ValidateForbidden("User not authorized to modify records", "/api/patients/789/records");
+// Validate a Forbidden response with an instance path
+problemDetails.ValidateForbidden("User is not authorized to discharge patient", "/api/patients/123/discharge");
 ```
+
+### Key Patterns Applied
+
+- **Naming Convention:** Class is named `ProblemDetailsValidation` following the `{Type}Validation` pattern.
+- **Namespace:** Uses `HealthCareApi.Tests.Utils.Validation` namespace.
+- **Static class with extension methods:** All methods are `public static` extensions on `ProblemDetails`.
+- **Return type `bool` (always `true`):** Enables fluent chaining and consistent test syntax such as `Assert.True(problemDetails.ValidateBadRequest("..."))`.
+- **Method overloading:** Each error type has a base overload accepting `string detail` and a second overload accepting `string detail, string instance` for the optional instance path.
+- **Method chaining:** The overload with the instance path validates the `Instance` property first, then delegates to the base overload via `return actual.Validate...(detail)`.
+- **FluentAssertions:** All assertions use FluentAssertions (`Should().Be(...)`, `Should().NotBeNull()`).
+- **Consistent property validation:** Each method validates `Type`, `Title`, `Status` (where applicable), and `Detail` consistently.

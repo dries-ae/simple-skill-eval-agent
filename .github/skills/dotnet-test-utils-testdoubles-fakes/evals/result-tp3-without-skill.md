@@ -1,180 +1,181 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I'm working on an HR management system (HrPlatform.Api) and I already have FakeEmployeeRepository and FakePayrollService set up in our test doubles. Now I need to add a fake for ILeaveRequestRepository — it follows the standard repository pattern with the usual CRUD operations. Can you generate it?"
+- **Test Prompt:** "I'm working on an HR management system using hexagonal architecture. We already have the IEmployeeRepository port and the AppFixture with WebApplicationFactory wired up. I need to add a fake for the employee repository so our unit integration tests can run against an in-memory substitute."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-### ILeaveRequestRepository Interface
+### FakeEmployeeRepository.cs
 
 ```csharp
-using HrPlatform.Api.Domain;
+using NSubstitute;
 
-namespace HrPlatform.Api.Ports;
+namespace HrManagement.Tests.Fakes;
 
-public interface ILeaveRequestRepository
+public class FakeEmployeeRepository
 {
-    Task<LeaveRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
-    Task<IEnumerable<LeaveRequest>> GetAllAsync(CancellationToken cancellationToken = default);
-    Task AddAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default);
-    Task UpdateAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default);
-    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    public IEmployeeRepository Instance { get; }
+
+    public FakeEmployeeRepository()
+    {
+        Instance = Substitute.For<IEmployeeRepository>();
+    }
+
+    public void SetupGetById(Guid id, Employee? employee)
+    {
+        Instance.GetByIdAsync(id, Arg.Any<CancellationToken>())
+            .Returns(employee);
+    }
+
+    public void SetupGetAll(IEnumerable<Employee> employees)
+    {
+        Instance.GetAllAsync(Arg.Any<CancellationToken>())
+            .Returns(employees.ToList());
+    }
+
+    public void SetupAdd(Employee employee)
+    {
+        Instance.AddAsync(employee, Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+    }
+
+    public void SetupUpdate(Employee employee)
+    {
+        Instance.UpdateAsync(employee, Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+    }
+
+    public void SetupDelete(Guid id)
+    {
+        Instance.DeleteAsync(id, Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+    }
+
+    public void VerifyGetByIdWasCalled(Guid id)
+    {
+        Instance.Received(1).GetByIdAsync(id, Arg.Any<CancellationToken>());
+    }
+
+    public void VerifyAddWasCalled(Employee employee)
+    {
+        Instance.Received(1).AddAsync(employee, Arg.Any<CancellationToken>());
+    }
+
+    public void VerifyUpdateWasCalled(Employee employee)
+    {
+        Instance.Received(1).UpdateAsync(employee, Arg.Any<CancellationToken>());
+    }
+
+    public void VerifyDeleteWasCalled(Guid id)
+    {
+        Instance.Received(1).DeleteAsync(id, Arg.Any<CancellationToken>());
+    }
+
+    public void Reset()
+    {
+        Instance.ClearReceivedCalls();
+    }
 }
 ```
 
-### FakeLeaveRequestRepository
+### Updated AppFixture.cs (relevant additions)
 
 ```csharp
-using HrPlatform.Api.Domain;
-using HrPlatform.Api.Ports;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
-namespace HrPlatform.Api.Tests.TestDoubles;
+namespace HrManagement.Tests;
 
-public class FakeLeaveRequestRepository : ILeaveRequestRepository
-{
-    private readonly List<LeaveRequest> _leaveRequests = new();
-
-    public Task<LeaveRequest?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var leaveRequest = _leaveRequests.FirstOrDefault(lr => lr.Id == id);
-        return Task.FromResult(leaveRequest);
-    }
-
-    public Task<IEnumerable<LeaveRequest>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult<IEnumerable<LeaveRequest>>(_leaveRequests.ToList());
-    }
-
-    public Task AddAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default)
-    {
-        _leaveRequests.Add(leaveRequest);
-        return Task.CompletedTask;
-    }
-
-    public Task UpdateAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default)
-    {
-        var existing = _leaveRequests.FindIndex(lr => lr.Id == leaveRequest.Id);
-        if (existing >= 0)
-        {
-            _leaveRequests[existing] = leaveRequest;
-        }
-        return Task.CompletedTask;
-    }
-
-    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var leaveRequest = _leaveRequests.FirstOrDefault(lr => lr.Id == id);
-        if (leaveRequest != null)
-        {
-            _leaveRequests.Remove(leaveRequest);
-        }
-        return Task.CompletedTask;
-    }
-
-    // Helper methods for test setup and verification
-
-    public void Seed(params LeaveRequest[] leaveRequests)
-    {
-        _leaveRequests.AddRange(leaveRequests);
-    }
-
-    public void Clear()
-    {
-        _leaveRequests.Clear();
-    }
-
-    public IReadOnlyList<LeaveRequest> GetAll() => _leaveRequests.AsReadOnly();
-}
-```
-
-### Registration in Test Fixture
-
-To register `FakeLeaveRequestRepository` in your test setup (e.g., with `WebApplicationFactory`), add the following alongside your existing fakes:
-
-```csharp
-public class ApiFixture : WebApplicationFactory<Program>
+public class AppFixture : WebApplicationFactory<Program>
 {
     public FakeEmployeeRepository FakeEmployeeRepository { get; } = new();
-    public FakePayrollService FakePayrollService { get; } = new();
-    public FakeLeaveRequestRepository FakeLeaveRequestRepository { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
         {
-            // Remove the real registration
+            // Remove the real IEmployeeRepository registration
             var descriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(ILeaveRequestRepository));
+                d => d.ServiceType == typeof(IEmployeeRepository));
+
             if (descriptor != null)
             {
                 services.Remove(descriptor);
             }
 
-            // Register the fake
-            services.AddSingleton<ILeaveRequestRepository>(FakeLeaveRequestRepository);
+            // Register the NSubstitute-backed fake
+            services.AddSingleton(FakeEmployeeRepository.Instance);
         });
     }
 }
 ```
 
-### Example Test Usage
+### Example test usage
 
 ```csharp
-public class LeaveRequestTests : IClassFixture<ApiFixture>
+using Xunit;
+using System.Net;
+using System.Net.Http.Json;
+
+namespace HrManagement.Tests;
+
+public class GetEmployeeTests : IClassFixture<AppFixture>
 {
-    private readonly ApiFixture _fixture;
+    private readonly AppFixture _fixture;
     private readonly HttpClient _client;
 
-    public LeaveRequestTests(ApiFixture fixture)
+    public GetEmployeeTests(AppFixture fixture)
     {
         _fixture = fixture;
         _client = fixture.CreateClient();
-        _fixture.FakeLeaveRequestRepository.Clear();
     }
 
     [Fact]
-    public async Task GetLeaveRequest_ReturnsLeaveRequest_WhenExists()
+    public async Task GetEmployee_WhenEmployeeExists_ReturnsOk()
     {
         // Arrange
-        var leaveRequest = new LeaveRequest
+        var employeeId = Guid.NewGuid();
+        var employee = new Employee
         {
-            Id = Guid.NewGuid(),
-            EmployeeId = Guid.NewGuid(),
-            StartDate = DateTime.Today,
-            EndDate = DateTime.Today.AddDays(5),
-            Status = LeaveStatus.Pending
+            Id = employeeId,
+            FirstName = "Jane",
+            LastName = "Doe",
+            Email = "jane.doe@example.com"
         };
-        _fixture.FakeLeaveRequestRepository.Seed(leaveRequest);
+
+        _fixture.FakeEmployeeRepository.SetupGetById(employeeId, employee);
 
         // Act
-        var response = await _client.GetAsync($"/api/leave-requests/{leaveRequest.Id}");
+        var response = await _client.GetAsync($"/api/employees/{employeeId}");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var result = await response.Content.ReadFromJsonAsync<Employee>();
+        Assert.NotNull(result);
+        Assert.Equal("Jane", result.FirstName);
+        Assert.Equal("Doe", result.LastName);
+
+        _fixture.FakeEmployeeRepository.VerifyGetByIdWasCalled(employeeId);
     }
 
     [Fact]
-    public async Task CreateLeaveRequest_AddsToRepository()
+    public async Task GetEmployee_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var request = new CreateLeaveRequestDto
-        {
-            EmployeeId = Guid.NewGuid(),
-            StartDate = DateTime.Today.AddDays(1),
-            EndDate = DateTime.Today.AddDays(3),
-            Reason = "Vacation"
-        };
+        var employeeId = Guid.NewGuid();
+        _fixture.FakeEmployeeRepository.SetupGetById(employeeId, null);
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/leave-requests", request);
+        var response = await _client.GetAsync($"/api/employees/{employeeId}");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        _fixture.FakeLeaveRequestRepository.GetAll().Should().HaveCount(1);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }
 ```

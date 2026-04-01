@@ -1,44 +1,45 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a validation extension method class for our `Invoice` entity. It should validate an Invoice against another Invoice, against an InvoiceCreateDto (checking that Id is generated and CreationDate is recent), and against an InvoicePatchDto. We're using FluentAssertions in the project and the test utils namespace is BillingApi.Tests.Utils.Validation."
+- **Test Prompt:** "Create a validation extension class for the `Order` entity in my e-commerce project `ShopApi`. I need `ValidateContent` overloads that compare an Order against another Order, an OrderCreateDto (the entity has generated Id and CreationDate properties not present on the DTO, plus Title, TotalAmount, and CustomerId), and an OrderPatchDto. Place it in the test utils and use FluentAssertions."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-validation-methods`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
 ```csharp
 using FluentAssertions;
-using BillingApi.Core.Invoices;
-using BillingApi.Adapters.HttpControllers.Invoices;
+using ShopApi.Adapters.HttpControllers.Orders;
+using ShopApi.Core.Orders;
 
-namespace BillingApi.Tests.Utils.Validation;
+namespace ShopApi.Tests.Utils.Validation;
 
-public static class InvoiceValidation
+public static class OrderValidation
 {
-    // Validate Invoice against another Invoice
-    public static bool ValidateContent(this Invoice actual, Invoice expected)
+    public static bool ValidateContent(this Order actual, Order expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
     }
 
-    // Validate Invoice against InvoiceCreateDto (includes generated properties)
-    public static bool ValidateContent(this Invoice actual, InvoiceCreateDto expected)
+    public static bool ValidateContent(this Order actual, OrderCreateDto expected)
     {
-        actual.Should().BeEquivalentTo(expected);
+        actual.Title.Should().Be(expected.Title);
+        actual.TotalAmount.Should().Be(expected.TotalAmount);
+        actual.CustomerId.Should().Be(expected.CustomerId);
         actual.Id.Should().NotBeEmpty();
         actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
         return true;
     }
 
-    // Validate Invoice against InvoicePatchDto
-    public static bool ValidateContent(this Invoice actual, InvoicePatchDto expected)
+    public static bool ValidateContent(this Order actual, OrderPatchDto expected)
     {
         actual.Should().BeEquivalentTo(expected);
         return true;
     }
 }
 ```
+
+**File location:** `Tests.Utils/Validation/OrderValidation.cs`

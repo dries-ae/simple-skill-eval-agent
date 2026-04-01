@@ -1,39 +1,36 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Generate a TestDataFactory for the Product entity using the Bogus library. It should produce realistic fake data with properties like Name, Price, SKU, and Category. Include Default and Random static properties."
+- **Test Prompt:** "Create a TestDataFactory for the Product entity in my e-commerce .NET project. It should use Bogus to generate realistic product names, prices, and SKU codes for test data."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-The `dotnet-test-utils-testdata-builders` skill defines patterns for **TestDataBuilder** classes, not TestDataFactory classes. Following the skill's instructions, builders are static classes that delegate to TestDataFactory classes for base instances and provide a fluent API via `TestDataBuilder<T>`.
+The `dotnet-test-utils-testdata-builders` skill provides guidelines for implementing **TestDataBuilder** classes, not TestDataFactory classes. Following its instructions strictly, the output below creates a `ProductBuilder` (the builder layer) and references the required `ProductFactory` dependency. Per the skill's guidance: _"When the required Test Data Factory class does not exist, generate the required class using the [[dotnet-test-testutils-testdata-factories]] skill."_ The `ProductFactory` is therefore also included below to satisfy the builder's dependency.
 
-Per the skill's guideline: *"When the required Test Data Factory class does not exist, generate the required class using the [[dotnet-test-testutils-testdata-factories]] skill."* — a minimal `ProductFactory` is included below to satisfy the builder's dependency.
-
-### Product Entity
+### Product Domain Entity (assumed)
 
 ```csharp
-namespace MyApp.Core.Products;
+namespace ECommerce.Core.Products;
 
 public class Product
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public decimal Price { get; set; }
-    public string SKU { get; set; } = string.Empty;
-    public string Category { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
 }
 ```
 
-### TestDataBuilder&lt;T&gt; (Generic Base Class)
+### TestDataBuilder&lt;T&gt; Generic Base Class
 
 ```csharp
 using Newtonsoft.Json;
 
-namespace MyApp.Tests.Utils.TestData.Builders;
+namespace ECommerce.Tests.Utils.TestData.Builders;
 
 public class TestDataBuilder<T>
 {
@@ -59,13 +56,40 @@ public class TestDataBuilder<T>
 }
 ```
 
-### ProductBuilder (TestDataBuilder — following skill pattern)
+### ProductFactory (dependency required by the builder)
 
 ```csharp
-using MyApp.Core.Products;
-using MyApp.Tests.Utils.TestData.Factories;
+using Bogus;
+using ECommerce.Core.Products;
 
-namespace MyApp.Tests.Utils.TestData.Builders;
+namespace ECommerce.Tests.Utils.TestData.Factories;
+
+public static class ProductFactory
+{
+    public static Product Default => new()
+    {
+        Id = new Guid("00000000-0000-0000-0000-000000000001"),
+        Name = "Default Product",
+        Price = 19.99m,
+        Sku = "SKU-DEFAULT-001"
+    };
+
+    public static Product Random => new Faker<Product>()
+        .RuleFor(p => p.Id, f => f.Random.Guid())
+        .RuleFor(p => p.Name, f => f.Commerce.ProductName())
+        .RuleFor(p => p.Price, f => f.Finance.Amount(1, 1000, 2))
+        .RuleFor(p => p.Sku, f => f.Random.Replace("SKU-####-??").ToUpperInvariant())
+        .Generate();
+}
+```
+
+### ProductBuilder
+
+```csharp
+using ECommerce.Core.Products;
+using ECommerce.Tests.Utils.TestData.Factories;
+
+namespace ECommerce.Tests.Utils.TestData.Builders;
 
 public static class ProductBuilder
 {
@@ -75,42 +99,10 @@ public static class ProductBuilder
     public static TestDataBuilder<Product> Random
         => new(ProductFactory.Random);
 
-    public static TestDataBuilder<Product> From(Product entity)
+    public static TestDataBuilder<Product> From(Product product)
     {
-        return new TestDataBuilder<Product>(entity);
+        return new TestDataBuilder<Product>(product);
     }
-}
-```
-
-### ProductFactory (TestDataFactory — dependency required by the builder)
-
-Per the skill: *"Factory Dependency: Always delegate to TestDataFactory classes for base instances."* Since no `ProductFactory` exists, a minimal factory is provided below using Bogus, as requested in the prompt.
-
-```csharp
-using Bogus;
-using MyApp.Core.Products;
-
-namespace MyApp.Tests.Utils.TestData.Factories;
-
-public static class ProductFactory
-{
-    private static readonly Faker<Product> Faker = new Faker<Product>()
-        .RuleFor(p => p.Id, f => f.Random.Guid())
-        .RuleFor(p => p.Name, f => f.Commerce.ProductName())
-        .RuleFor(p => p.Price, f => f.Finance.Amount(1, 1000))
-        .RuleFor(p => p.SKU, f => f.Commerce.Ean13())
-        .RuleFor(p => p.Category, f => f.Commerce.Categories(1)[0]);
-
-    public static Product Default => new()
-    {
-        Id = new Guid("00000000-0000-0000-0000-000000000001"),
-        Name = "Default Product",
-        Price = 9.99m,
-        SKU = "DEFAULT-SKU-001",
-        Category = "General"
-    };
-
-    public static Product Random => Faker.Generate();
 }
 ```
 
@@ -124,20 +116,20 @@ var defaultProduct = ProductBuilder.Default.Build();
 var randomProduct = ProductBuilder.Random.Build();
 
 // Customize a single property
-var product = ProductBuilder.Default
-    .With(p => p.Price = 49.99m)
+var discountedProduct = ProductBuilder.Default
+    .With(p => p.Price = 9.99m)
     .Build();
 
 // Customize multiple properties
 var customProduct = ProductBuilder.Random
-    .With(p => p.Name = "Custom Widget")
-    .With(p => p.Category = "Electronics")
-    .With(p => p.Price = 199.99m)
+    .With(p => p.Name = "Premium Widget")
+    .With(p => p.Price = 149.99m)
+    .With(p => p.Sku = "SKU-PREM-001")
     .Build();
 
-// Build from an existing entity
-var existingProduct = new Product { Id = Guid.NewGuid(), Name = "Existing", Price = 10m, SKU = "EX-001", Category = "Tools" };
+// Build from an existing instance
+var existingProduct = new Product { Id = Guid.NewGuid(), Name = "Existing", Price = 25.00m, Sku = "SKU-EXIST-001" };
 var modifiedProduct = ProductBuilder.From(existingProduct)
-    .With(p => p.Price = 15m)
+    .With(p => p.Price = 30.00m)
     .Build();
 ```

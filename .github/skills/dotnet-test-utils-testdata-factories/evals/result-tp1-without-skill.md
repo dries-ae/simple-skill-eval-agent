@@ -1,69 +1,66 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataFactory for our `Patient` entity in the healthcare module. The Patient has these properties: `Guid Id`, `string FirstName`, `string LastName`, `string Email`, `DateTime DateOfBirth`, `string PhoneNumber`, `Guid DoctorId` (references the Doctor entity), and `bool IsActive`. We already have a `DoctorFactory` in place. I also need an `Inactive` preset for testing disabled patient scenarios."
+- **Test Prompt:** "I'm working on a healthcare scheduling system with a .NET API. We already have a PatientFactory and an AppointmentFactory in our test utils. Now I need a test data factory for a new MedicalRecord entity that has these properties: Id (Guid), PatientId (Guid, FK to Patient), Diagnosis (string), Notes (string), IsConfirmed (bool), RecordDate (DateTime), and CreatedAt (DateTime). The MedicalRecord lives in HealthApi.Core.MedicalRecords namespace."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
 ```csharp
 using Bogus;
+using HealthApi.Core.MedicalRecords;
 
-namespace Healthcare.Tests.TestData;
+namespace HealthApi.Tests.TestUtils.Factories;
 
-public static class PatientFactory
+public static class MedicalRecordFactory
 {
-    private static readonly Faker<Patient> _faker = new Faker<Patient>()
-        .RuleFor(p => p.Id, f => f.Random.Guid())
-        .RuleFor(p => p.FirstName, f => f.Name.FirstName())
-        .RuleFor(p => p.LastName, f => f.Name.LastName())
-        .RuleFor(p => p.Email, f => f.Internet.Email())
-        .RuleFor(p => p.DateOfBirth, f => f.Date.Past(80, DateTime.Now.AddYears(-18)))
-        .RuleFor(p => p.PhoneNumber, f => f.Phone.PhoneNumber())
-        .RuleFor(p => p.DoctorId, f => f.Random.Guid())
-        .RuleFor(p => p.IsActive, f => true);
+    private static readonly Faker<MedicalRecord> _faker = new Faker<MedicalRecord>()
+        .RuleFor(x => x.Id, f => f.Random.Guid())
+        .RuleFor(x => x.PatientId, f => f.Random.Guid())
+        .RuleFor(x => x.Diagnosis, f => f.Lorem.Sentence())
+        .RuleFor(x => x.Notes, f => f.Lorem.Paragraph())
+        .RuleFor(x => x.IsConfirmed, f => f.Random.Bool())
+        .RuleFor(x => x.RecordDate, f => f.Date.Past(2))
+        .RuleFor(x => x.CreatedAt, f => f.Date.Past(1));
 
-    public static Patient Create(Action<Patient>? customize = null)
+    public static MedicalRecord Create(
+        Guid? id = null,
+        Guid? patientId = null,
+        string? diagnosis = null,
+        string? notes = null,
+        bool? isConfirmed = null,
+        DateTime? recordDate = null,
+        DateTime? createdAt = null)
     {
-        var patient = _faker.Generate();
-        customize?.Invoke(patient);
-        return patient;
+        var record = _faker.Generate();
+
+        if (id.HasValue) record.Id = id.Value;
+        if (patientId.HasValue) record.PatientId = patientId.Value;
+        if (diagnosis is not null) record.Diagnosis = diagnosis;
+        if (notes is not null) record.Notes = notes;
+        if (isConfirmed.HasValue) record.IsConfirmed = isConfirmed.Value;
+        if (recordDate.HasValue) record.RecordDate = recordDate.Value;
+        if (createdAt.HasValue) record.CreatedAt = createdAt.Value;
+
+        return record;
     }
 
-    public static List<Patient> CreateMany(int count, Action<Patient>? customize = null)
+    public static List<MedicalRecord> CreateMany(int count = 3)
     {
-        var patients = _faker.Generate(count);
-        if (customize != null)
-        {
-            foreach (var patient in patients)
-            {
-                customize(patient);
-            }
-        }
-        return patients;
+        return _faker.Generate(count);
     }
 
-    public static Patient CreateInactive(Action<Patient>? customize = null)
+    public static MedicalRecord CreateConfirmed(Guid? patientId = null)
     {
-        var patient = _faker
-            .Clone()
-            .RuleFor(p => p.IsActive, f => false)
-            .Generate();
-        customize?.Invoke(patient);
-        return patient;
+        return Create(isConfirmed: true, patientId: patientId);
     }
 
-    public static Patient CreateWithDoctor(Guid doctorId, Action<Patient>? customize = null)
+    public static MedicalRecord CreateUnconfirmed(Guid? patientId = null)
     {
-        var patient = _faker
-            .Clone()
-            .RuleFor(p => p.DoctorId, f => doctorId)
-            .Generate();
-        customize?.Invoke(patient);
-        return patient;
+        return Create(isConfirmed: false, patientId: patientId);
     }
 }
 ```

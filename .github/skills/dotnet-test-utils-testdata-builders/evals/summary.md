@@ -2,16 +2,16 @@
 
 **Overall verdict: SKILL EFFECTIVE**
 
-All four test prompts — three positive and one negative — resulted in a SKILL EFFECTIVE verdict. The skill was correctly selected for all builder-related prompts and correctly not selected for the factory-oriented negative prompt. Guardrail compliance with the skill active ranged from 80% to 100%, while without the skill it dropped to 7–12.5%, demonstrating decisive value.
+All four test prompts — three positive and one negative — produced a SKILL EFFECTIVE verdict. The skill consistently enforces the project's TestDataBuilder conventions (static classes, `TestDataBuilder<T>` base class, factory delegation, presets, correct namespace/folder) that are entirely absent without the skill, while also correctly declining activation for factory-domain prompts.
 
 ### Skill Selection Summary
 
 | Test Prompt | Expected Selection | Actual Selection | Result |
 |---|---|---|---|
-| TP1 — `Invoice domain + DTO builder` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
-| TP2 — `Appointment builder + complex DTO with params` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
-| TP3 — `Employee builder, missing factory` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
-| TP4 — `Product TestDataFactory with Bogus` | NOT `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-factories` | ✅ Correct |
+| TP1 — `Appointment entity + DTO builder` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+| TP2 — `Invoice entity + complex DTO builder` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+| TP3 — `Employee builder (minimal prompt)` | `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-builders` | ✅ Correct |
+| TP4 — `Product TestDataFactory (negative)` | NOT `dotnet-test-utils-testdata-builders` | `dotnet-test-utils-testdata-factories` | ✅ Correct |
 
 **Skill selection accuracy: 4/4 (100%)**
 
@@ -19,24 +19,24 @@ All four test prompts — three positive and one negative — resulted in a SKIL
 
 | Test Prompt | Natural | With Skill | Without Skill | Skill Delta |
 |---|---|---|---|---|
-| TP1 — `Invoice domain + DTO builder` | 13/13 (100%) | **16/16 (100%)** | 2/16 (12.5%) | +87.5% |
-| TP2 — `Appointment builder + complex DTO with params` | 17/17 (100%) | **17/17 (100%)** | 2/17 (11.8%) | +88.2% |
-| TP3 — `Employee builder, missing factory` | 12/15 (80%) | **12/15 (80%)** | 1/15 (7%) | +73% |
-| TP4 — `Product TestDataFactory with Bogus` | 0/0 (N/A) | **15/15 (100%)** | 0/0 (N/A) | N/A |
+| TP1 — `Appointment entity + DTO builder` | 14/14 (100%) | **14/14 (100%)** | 2/14 (14%) | +86% |
+| TP2 — `Invoice entity + complex DTO builder` | 19/19 (100%) | **19/19 (100%)** | 2/19 (10.5%) | +89.5% |
+| TP3 — `Employee builder (minimal prompt)` | 13/14 (92.9%) | **13/14 (92.9%)** | 1/14 (7.1%) | +85.8% |
+| TP4 — `Product TestDataFactory (negative)` | 0/0 (N/A) | **15/15 (100%)** | 0/0 (N/A) | N/A |
 
 ### Key Findings
 
-- **Skill selection:** The skill was correctly triggered for all three positive prompts (explicit "builder" terminology) and correctly not triggered for the negative prompt (factory request with Bogus). Selection accuracy was 100%, indicating well-calibrated skill descriptions and clear domain boundaries between the builders and factories skills.
+- **Skill selection:** The skill achieved 100% selection accuracy across all four test prompts. It was correctly triggered for all three positive prompts — including a minimal prompt ("Add a TestDataBuilder for Employee") — and correctly not triggered for the negative prompt that asked for a TestDataFactory, which was correctly routed to the `dotnet-test-utils-testdata-factories` skill instead.
 
-- **Natural vs with-skill alignment:** TP2 and TP3 show 100% alignment between natural and with-skill outputs, while TP1 shows 83% alignment (G13–G15 were N/A in natural but Pass in with-skill because the natural run did not scaffold the `TestDataBuilder<T>` base class). TP4 shows 0% alignment as expected for a negative test case. When the skill is naturally triggered, it produces outputs very close to the forced with-skill baseline.
+- **Natural vs with-skill alignment:** For the three positive prompts, the natural run produced output identical in guardrail compliance to the with-skill run (100% alignment on TP1, TP2, and TP3). This indicates the skill is reliably activated through natural selection and produces the same quality as explicit skill invocation. The negative prompt (TP4) showed 21% alignment, which is expected since the natural run correctly produced factory code rather than builder code.
 
 - **Strongest guardrail impact areas:**
-  - **Static class architecture (G5, G6):** Without the skill, the model produces instance-based builders instead of the required static classes with `TestDataBuilder<T>` return types.
-  - **Factory delegation (G7):** Without the skill, builders use hardcoded default values instead of delegating to TestDataFactory classes.
-  - **`TestDataBuilder<T>` base class (G12–G15):** The generic base class with JSON deep copy, `With(Action<T>)`, and `Build()` is never produced without the skill.
-  - **Namespace and folder conventions (G1, G2):** Without the skill, builders are placed in flat `Tests.Builders` namespaces instead of the required `Tests.Utils.TestData.Builders` structure.
-  - **`From()` method and presets (G8, G9):** Without the skill, `From()` methods are missing or incorrectly named, and `Random` presets are absent.
+  - **Structure (G4, G5, G6):** Static class design, `TestDataBuilder<T>` base class usage, and static preset properties were never followed without the skill.
+  - **Factory delegation (G7):** Without-skill outputs consistently built test data inline with hardcoded values instead of delegating to TestDataFactory classes.
+  - **Required elements (G8, G9, G10, G11):** `From` methods, DTO property mapping, and `Default`/`Random` presets were consistently missing or incorrectly implemented without the skill.
+  - **Architecture (G3, G15):** Correct namespace and folder placement were never achieved without the skill.
+  - **Code style (G17, G18):** Expression-bodied properties and non-instantiable static classes were only produced with the skill active.
 
-- **Without-skill divergence:** Without the skill, the model consistently produces a conventional instance-based builder pattern — non-static classes with per-property `WithX()` methods, hardcoded defaults, no factory delegation, no `TestDataBuilder<T>` base class, and flat namespace structures. Only basic naming conventions (G3, G4) are followed reliably without the skill.
+- **Without-skill divergence:** Without the skill, outputs consistently defaulted to a traditional mutable-field builder pattern — non-static classes with instance constructors, individual `With*` methods, hardcoded inline values, and no `TestDataBuilder<T>` base class. Only naming guardrails (G1, G2) were occasionally followed, as these reflect general .NET naming conventions rather than project-specific patterns. The without-skill pass rate ranged from 7.1% to 14% across positive prompts, confirming the skill's critical role in enforcing the project's builder architecture.
 
-Detailed per-test-prompt results including all generated outputs and full conclusions are available in the `summary-detail-tp{n}.md` files.
+Detailed per-test-prompt results including full guardrail assessments and generated outputs are available in the `conclusion-tp{n}.md` files.

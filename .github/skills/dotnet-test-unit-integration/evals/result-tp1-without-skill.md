@@ -1,564 +1,399 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I'm building a healthcare API with a Patient entity that has properties like FirstName (string), LastName (string), DateOfBirth (DateTime), Email (string), and InsuranceNumber (string). The Patient resource lives at /api/patients/ and supports POST to create a new patient. The endpoint requires Admin role authorization and calls an external validation service to verify the insurance number. Set up the full unit integration test class covering the create operation, including all edge cases and security checks."
+- **Test Prompt:** "Create the unit integration tests for the POST /api/appointments/ endpoint. The Appointment entity has properties Id (Guid), PatientId (Guid), DoctorId (Guid), ScheduledAt (DateTime), Duration (TimeSpan), and Notes (string, optional). The endpoint requires the User role. The handler calls IAppointmentRepository.Create and ISchedulingService.CheckAvailability before persisting. The project is called ClinicApi."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 26, 2026
 
 ## Generated Output
 
-### Patient.cs (Domain Entity)
-
 ```csharp
-namespace HealthcareApi.Domain;
+// File: ClinicApi.Tests/Appointments/CreateAppointmentTests.cs
 
-public class Patient
-{
-    public Guid Id { get; set; }
-    public string FirstName { get; set; } = string.Empty;
-    public string LastName { get; set; } = string.Empty;
-    public DateTime DateOfBirth { get; set; }
-    public string Email { get; set; } = string.Empty;
-    public string InsuranceNumber { get; set; } = string.Empty;
-}
-```
-
-### CreatePatientRequest.cs (DTO)
-
-```csharp
-namespace HealthcareApi.Contracts;
-
-public class CreatePatientRequest
-{
-    public string FirstName { get; set; } = string.Empty;
-    public string LastName { get; set; } = string.Empty;
-    public DateTime DateOfBirth { get; set; }
-    public string Email { get; set; } = string.Empty;
-    public string InsuranceNumber { get; set; } = string.Empty;
-}
-```
-
-### IInsuranceValidationService.cs (External Service Interface)
-
-```csharp
-namespace HealthcareApi.Services;
-
-public interface IInsuranceValidationService
-{
-    Task<bool> ValidateInsuranceNumberAsync(string insuranceNumber, CancellationToken cancellationToken = default);
-}
-```
-
-### HealthcareApiFixture.cs (Test Fixture)
-
-```csharp
+using System.Net;
+using System.Net.Http.Json;
+using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
-using HealthcareApi.Services;
-using System.Net.Http.Headers;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.TestHost;
+using Xunit;
 
-namespace HealthcareApi.Tests;
+namespace ClinicApi.Tests.Appointments;
 
-public class HealthcareApiFixture : IAsyncLifetime
+public class CreateAppointmentTests : IClassFixture<WebApplicationFactory<Program>>
 {
-    private WebApplicationFactory<Program> _factory = null!;
-    public HttpClient Client { get; private set; } = null!;
-    public IInsuranceValidationService InsuranceValidationService { get; private set; } = null!;
+    private readonly WebApplicationFactory<Program> _factory;
+    private readonly IAppointmentRepository _appointmentRepository;
+    private readonly ISchedulingService _schedulingService;
 
-    public Task InitializeAsync()
+    public CreateAppointmentTests(WebApplicationFactory<Program> factory)
     {
-        InsuranceValidationService = Substitute.For<IInsuranceValidationService>();
+        _appointmentRepository = Substitute.For<IAppointmentRepository>();
+        _schedulingService = Substitute.For<ISchedulingService>();
 
-        _factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
+        _factory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
             {
-                builder.ConfigureTestServices(services =>
-                {
-                    services.AddSingleton(InsuranceValidationService);
-
-                    services.AddAuthentication("Test")
-                        .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", options => { });
-                });
+                services.AddSingleton(_appointmentRepository);
+                services.AddSingleton(_schedulingService);
             });
-
-        Client = _factory.CreateClient();
-        return Task.CompletedTask;
+        });
     }
 
-    public HttpClient CreateClientWithRole(string role)
+    private HttpClient CreateAuthenticatedClient(string role = "User")
     {
-        var client = _factory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureTestServices(services =>
-            {
-                services.AddAuthentication("Test")
-                    .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", options => { });
-            });
-        }).CreateClient();
-
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Test");
+        var client = _factory.CreateClient();
+        // Assuming a test auth handler is configured that reads role from a header or similar mechanism
         client.DefaultRequestHeaders.Add("X-Test-Role", role);
         return client;
     }
 
-    public HttpClient CreateUnauthenticatedClient()
+    private HttpClient CreateUnauthenticatedClient()
     {
         return _factory.CreateClient();
     }
 
-    public Task DisposeAsync()
-    {
-        Client.Dispose();
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
-}
-```
-
-### TestAuthHandler.cs
-
-```csharp
-using System.Security.Claims;
-using System.Text.Encodings.Web;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-
-namespace HealthcareApi.Tests;
-
-public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
-{
-    public TestAuthHandler(
-        IOptionsMonitor<AuthenticationSchemeOptions> options,
-        ILoggerFactory logger,
-        UrlEncoder encoder)
-        : base(options, logger, encoder)
-    {
-    }
-
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (!Request.Headers.ContainsKey("Authorization"))
-        {
-            return Task.FromResult(AuthenticateResult.NoResult());
-        }
-
-        var role = Request.Headers["X-Test-Role"].FirstOrDefault() ?? "User";
-
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.Name, "testuser"),
-            new(ClaimTypes.Role, role)
-        };
-
-        var identity = new ClaimsIdentity(claims, "Test");
-        var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, "Test");
-
-        return Task.FromResult(AuthenticateResult.Success(ticket));
-    }
-}
-```
-
-### CreatePatientTests.cs (Full Test Class)
-
-```csharp
-using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using FluentAssertions;
-using HealthcareApi.Contracts;
-using HealthcareApi.Services;
-using NSubstitute;
-using Xunit;
-
-namespace HealthcareApi.Tests;
-
-public class CreatePatientTests : IClassFixture<HealthcareApiFixture>
-{
-    private const string Endpoint = "/api/patients";
-    private readonly HealthcareApiFixture _fixture;
-
-    public CreatePatientTests(HealthcareApiFixture fixture)
-    {
-        _fixture = fixture;
-    }
-
-    private static CreatePatientRequest CreateValidRequest() => new()
-    {
-        FirstName = "John",
-        LastName = "Doe",
-        DateOfBirth = new DateTime(1990, 5, 15),
-        Email = "john.doe@example.com",
-        InsuranceNumber = "INS-123456"
-    };
-
-    #region Happy Path
-
     [Fact]
-    public async Task CreatePatient_WithValidRequest_ReturnsCreated()
+    public async Task Post_ValidAppointment_ReturnsCreated()
     {
         // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = "Initial consultation"
+        };
 
-        _fixture.InsuranceValidationService
-            .ValidateInsuranceNumberAsync(request.InsuranceNumber, Arg.Any<CancellationToken>())
+        _schedulingService
+            .CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration)
             .Returns(true);
 
+        _appointmentRepository
+            .Create(Arg.Any<Appointment>())
+            .Returns(callInfo =>
+            {
+                var appointment = callInfo.Arg<Appointment>();
+                return appointment;
+            });
+
+        var client = CreateAuthenticatedClient();
+
         // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        response.Headers.Location.Should().NotBeNull();
+
+        var result = await response.Content.ReadFromJsonAsync<AppointmentResponse>();
+        result.Should().NotBeNull();
+        result!.PatientId.Should().Be(request.PatientId);
+        result.DoctorId.Should().Be(request.DoctorId);
+        result.ScheduledAt.Should().Be(request.ScheduledAt);
+        result.Duration.Should().Be(request.Duration);
+        result.Notes.Should().Be(request.Notes);
+
+        await _appointmentRepository.Received(1).Create(Arg.Is<Appointment>(a =>
+            a.PatientId == request.PatientId &&
+            a.DoctorId == request.DoctorId &&
+            a.ScheduledAt == request.ScheduledAt &&
+            a.Duration == request.Duration &&
+            a.Notes == request.Notes));
     }
 
     [Fact]
-    public async Task CreatePatient_WithValidRequest_ReturnsPatientInBody()
+    public async Task Post_ValidAppointment_WithoutNotes_ReturnsCreated()
     {
         // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(2),
+            Duration = TimeSpan.FromMinutes(45),
+            Notes = null
+        };
 
-        _fixture.InsuranceValidationService
-            .ValidateInsuranceNumberAsync(request.InsuranceNumber, Arg.Any<CancellationToken>())
+        _schedulingService
+            .CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration)
             .Returns(true);
 
+        _appointmentRepository
+            .Create(Arg.Any<Appointment>())
+            .Returns(callInfo => callInfo.Arg<Appointment>());
+
+        var client = CreateAuthenticatedClient();
+
         // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-        var patient = await response.Content.ReadFromJsonAsync<PatientResponse>();
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
 
         // Assert
-        patient.Should().NotBeNull();
-        patient!.FirstName.Should().Be(request.FirstName);
-        patient.LastName.Should().Be(request.LastName);
-        patient.DateOfBirth.Should().Be(request.DateOfBirth);
-        patient.Email.Should().Be(request.Email);
-        patient.InsuranceNumber.Should().Be(request.InsuranceNumber);
-        patient.Id.Should().NotBeEmpty();
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var result = await response.Content.ReadFromJsonAsync<AppointmentResponse>();
+        result.Should().NotBeNull();
+        result!.Notes.Should().BeNull();
     }
 
     [Fact]
-    public async Task CreatePatient_WithValidRequest_CallsInsuranceValidationService()
+    public async Task Post_DoctorNotAvailable_ReturnsConflict()
     {
         // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = "Checkup"
+        };
 
-        _fixture.InsuranceValidationService
-            .ValidateInsuranceNumberAsync(request.InsuranceNumber, Arg.Any<CancellationToken>())
+        _schedulingService
+            .CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration)
+            .Returns(false);
+
+        var client = CreateAuthenticatedClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await _appointmentRepository.DidNotReceive().Create(Arg.Any<Appointment>());
+    }
+
+    [Fact]
+    public async Task Post_CheckAvailabilityCalledBeforeCreate()
+    {
+        // Arrange
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(60),
+            Notes = null
+        };
+
+        _schedulingService
+            .CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration)
             .Returns(true);
 
+        _appointmentRepository
+            .Create(Arg.Any<Appointment>())
+            .Returns(callInfo => callInfo.Arg<Appointment>());
+
+        var client = CreateAuthenticatedClient();
+
         // Act
-        await client.PostAsJsonAsync(Endpoint, request);
+        await client.PostAsJsonAsync("/api/appointments", request);
 
         // Assert
-        await _fixture.InsuranceValidationService
-            .Received(1)
-            .ValidateInsuranceNumberAsync(request.InsuranceNumber, Arg.Any<CancellationToken>());
+        Received.InOrder(() =>
+        {
+            _schedulingService.CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration);
+            _appointmentRepository.Create(Arg.Any<Appointment>());
+        });
     }
 
-    #endregion
-
-    #region Authorization / Security
-
     [Fact]
-    public async Task CreatePatient_WithoutAuthentication_ReturnsUnauthorized()
+    public async Task Post_MissingPatientId_ReturnsBadRequest()
     {
         // Arrange
-        var client = _fixture.CreateUnauthenticatedClient();
-        var request = CreateValidRequest();
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.Empty,
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = null
+        };
+
+        var client = CreateAuthenticatedClient();
 
         // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Post_MissingDoctorId_ReturnsBadRequest()
+    {
+        // Arrange
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.Empty,
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = null
+        };
+
+        var client = CreateAuthenticatedClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Post_ScheduledAtInPast_ReturnsBadRequest()
+    {
+        // Arrange
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(-1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = null
+        };
+
+        var client = CreateAuthenticatedClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Post_ZeroDuration_ReturnsBadRequest()
+    {
+        // Arrange
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.Zero,
+            Notes = null
+        };
+
+        var client = CreateAuthenticatedClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Post_UnauthenticatedUser_ReturnsUnauthorized()
+    {
+        // Arrange
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = null
+        };
+
+        var client = CreateUnauthenticatedClient();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Theory]
-    [InlineData("User")]
-    [InlineData("Nurse")]
-    [InlineData("Doctor")]
-    public async Task CreatePatient_WithNonAdminRole_ReturnsForbidden(string role)
+    [Fact]
+    public async Task Post_UserWithoutUserRole_ReturnsForbidden()
     {
         // Arrange
-        var client = _fixture.CreateClientWithRole(role);
-        var request = CreateValidRequest();
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = null
+        };
+
+        var client = CreateAuthenticatedClient(role: "Admin");
 
         // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task CreatePatient_WithAdminRole_DoesNotReturnForbidden()
+    public async Task Post_RepositoryThrows_ReturnsInternalServerError()
     {
         // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
+        var request = new CreateAppointmentRequest
+        {
+            PatientId = Guid.NewGuid(),
+            DoctorId = Guid.NewGuid(),
+            ScheduledAt = DateTime.UtcNow.AddDays(1),
+            Duration = TimeSpan.FromMinutes(30),
+            Notes = "Some notes"
+        };
 
-        _fixture.InsuranceValidationService
-            .ValidateInsuranceNumberAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _schedulingService
+            .CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration)
             .Returns(true);
 
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
+        _appointmentRepository
+            .Create(Arg.Any<Appointment>())
+            .ThrowsAsync(new Exception("Database error"));
 
-        // Assert
-        response.StatusCode.Should().NotBe(HttpStatusCode.Forbidden);
-        response.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
-    }
-
-    #endregion
-
-    #region Validation - FirstName
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task CreatePatient_WithInvalidFirstName_ReturnsBadRequest(string? firstName)
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.FirstName = firstName!;
+        var client = CreateAuthenticatedClient();
 
         // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    #endregion
-
-    #region Validation - LastName
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task CreatePatient_WithInvalidLastName_ReturnsBadRequest(string? lastName)
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.LastName = lastName!;
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    #endregion
-
-    #region Validation - Email
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("not-an-email")]
-    [InlineData("missing@")]
-    [InlineData("@missing.com")]
-    public async Task CreatePatient_WithInvalidEmail_ReturnsBadRequest(string? email)
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.Email = email!;
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    #endregion
-
-    #region Validation - DateOfBirth
-
-    [Fact]
-    public async Task CreatePatient_WithDefaultDateOfBirth_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.DateOfBirth = default;
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreatePatient_WithFutureDateOfBirth_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.DateOfBirth = DateTime.UtcNow.AddDays(1);
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    #endregion
-
-    #region Validation - InsuranceNumber
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task CreatePatient_WithMissingInsuranceNumber_ReturnsBadRequest(string? insuranceNumber)
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.InsuranceNumber = insuranceNumber!;
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    #endregion
-
-    #region Insurance Validation Service
-
-    [Fact]
-    public async Task CreatePatient_WhenInsuranceValidationFails_ReturnsUnprocessableEntity()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-
-        _fixture.InsuranceValidationService
-            .ValidateInsuranceNumberAsync(request.InsuranceNumber, Arg.Any<CancellationToken>())
-            .Returns(false);
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-    }
-
-    [Fact]
-    public async Task CreatePatient_WhenInsuranceValidationThrows_ReturnsInternalServerError()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-
-        _fixture.InsuranceValidationService
-            .ValidateInsuranceNumberAsync(request.InsuranceNumber, Arg.Any<CancellationToken>())
-            .ThrowsAsync(new HttpRequestException("External service unavailable"));
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
+        var response = await client.PostAsJsonAsync("/api/appointments", request);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
     }
-
-    #endregion
-
-    #region Edge Cases
-
-    [Fact]
-    public async Task CreatePatient_WithExtraLongNames_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.FirstName = new string('A', 501);
-        request.LastName = new string('B', 501);
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreatePatient_WithSpecialCharactersInName_ReturnsCreated()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-        var request = CreateValidRequest();
-        request.FirstName = "Mary-Jane";
-        request.LastName = "O'Brien";
-
-        _fixture.InsuranceValidationService
-            .ValidateInsuranceNumberAsync(request.InsuranceNumber, Arg.Any<CancellationToken>())
-            .Returns(true);
-
-        // Act
-        var response = await client.PostAsJsonAsync(Endpoint, request);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-    }
-
-    [Fact]
-    public async Task CreatePatient_WithEmptyBody_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-
-        // Act
-        var response = await client.PostAsync(Endpoint, new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreatePatient_WithNullBody_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _fixture.CreateClientWithRole("Admin");
-
-        // Act
-        var response = await client.PostAsync(Endpoint, null);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    #endregion
 }
+```
 
-public class PatientResponse
+```csharp
+// File: ClinicApi.Tests/Appointments/CreateAppointmentRequest.cs
+// (Reference DTO used by the tests — should match the production DTO)
+
+namespace ClinicApi.Tests.Appointments;
+
+public class CreateAppointmentRequest
+{
+    public Guid PatientId { get; set; }
+    public Guid DoctorId { get; set; }
+    public DateTime ScheduledAt { get; set; }
+    public TimeSpan Duration { get; set; }
+    public string? Notes { get; set; }
+}
+```
+
+```csharp
+// File: ClinicApi.Tests/Appointments/AppointmentResponse.cs
+// (Reference DTO used by the tests — should match the production response DTO)
+
+namespace ClinicApi.Tests.Appointments;
+
+public class AppointmentResponse
 {
     public Guid Id { get; set; }
-    public string FirstName { get; set; } = string.Empty;
-    public string LastName { get; set; } = string.Empty;
-    public DateTime DateOfBirth { get; set; }
-    public string Email { get; set; } = string.Empty;
-    public string InsuranceNumber { get; set; } = string.Empty;
+    public Guid PatientId { get; set; }
+    public Guid DoctorId { get; set; }
+    public DateTime ScheduledAt { get; set; }
+    public TimeSpan Duration { get; set; }
+    public string? Notes { get; set; }
 }
 ```

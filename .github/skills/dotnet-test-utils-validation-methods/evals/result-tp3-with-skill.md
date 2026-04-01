@@ -1,44 +1,82 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add validation methods for AppointmentDetailsDto — it's a DTO that aggregates an Appointment entity with a list of related TimeSlot entities. I need to verify the DTO properties map correctly to the source Appointment and that the TimeSlot ids are all present."
+- **Test Prompt:** "I'm working on an HR management system called StaffApi and I already have TestDataBuilders and Fakes wired up. Now I need validation extensions for the `Employee` entity and a `DepartmentDetailsDto` that aggregates department info along with a collection of related employee IDs and profile IDs drawn from associated Employee objects."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-validation-methods`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
+### File: `Tests.Utils/Validation/EmployeeValidation.cs`
+
 ```csharp
 using FluentAssertions;
-using MyProject.Adapters.HttpControllers.Appointments;
-using MyProject.Core.Appointments;
-using MyProject.Core.TimeSlots;
+using StaffApi.Adapters.HttpControllers.Employees;
+using StaffApi.Core.Employees;
 
-namespace MyProject.Tests.Utils.Validation;
+namespace StaffApi.Tests.Utils.Validation;
 
-public static class AppointmentDetailsDtoValidation
+public static class EmployeeValidation
 {
-    // Validate with a single related TimeSlot
-    public static bool ValidateContent(
-        this AppointmentDetailsDto actual,
-        Appointment appointment,
-        TimeSlot timeSlot)
+    public static bool ValidateContent(this Employee actual, Employee expected)
     {
-        return ValidateContent(actual, appointment, [timeSlot]);
+        actual.Should().BeEquivalentTo(expected);
+        return true;
     }
 
-    // Validate with multiple related TimeSlots
-    public static bool ValidateContent(
-        this AppointmentDetailsDto actual,
-        Appointment appointment,
-        IEnumerable<TimeSlot> timeSlots)
+    public static bool ValidateContent(this Employee actual, EmployeeCreateDto expected)
     {
-        actual.Id.Should().Be(appointment.Id);
-        actual.Title.Should().Be(appointment.Title);
-        actual.Description.Should().Be(appointment.Description);
-        actual.Date.Should().Be(appointment.Date);
-        actual.TimeSlotIds.Should().BeEquivalentTo(timeSlots.Select(x => x.Id));
+        actual.Should().BeEquivalentTo(expected);
+        actual.Id.Should().NotBeEmpty();
+        actual.CreationDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        return true;
+    }
+
+    public static bool ValidateContent(this Employee actual, EmployeePatchDto expected)
+    {
+        actual.Should().BeEquivalentTo(expected);
+        return true;
+    }
+
+    public static bool ValidateContent(this Employee actual, EmployeePutDto expected)
+    {
+        actual.Should().BeEquivalentTo(expected);
+        return true;
+    }
+}
+```
+
+### File: `Tests.Utils/Validation/DepartmentDetailsDtoValidation.cs`
+
+```csharp
+using FluentAssertions;
+using StaffApi.Adapters.HttpControllers.Departments;
+using StaffApi.Core.Departments;
+using StaffApi.Core.Employees;
+
+namespace StaffApi.Tests.Utils.Validation;
+
+public static class DepartmentDetailsDtoValidation
+{
+    public static bool ValidateContent(
+        this DepartmentDetailsDto departmentDetailsDto,
+        Department department,
+        Employee employee)
+    {
+        return ValidateContent(departmentDetailsDto, department, [employee]);
+    }
+
+    public static bool ValidateContent(
+        this DepartmentDetailsDto departmentDetailsDto,
+        Department department,
+        IEnumerable<Employee> employees)
+    {
+        departmentDetailsDto.Id.Should().Be(department.Id);
+        departmentDetailsDto.Name.Should().Be(department.Name);
+        departmentDetailsDto.EmployeeIds.Should().BeEquivalentTo(employees.Select(x => x.Id));
+        departmentDetailsDto.ProfileIds.Should().BeEquivalentTo(employees.Select(x => x.ProfileId));
         return true;
     }
 }

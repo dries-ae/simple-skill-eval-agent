@@ -1,64 +1,92 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I need a Bogus-based factory for generating test data for an `Order` domain object. Properties are Id (Guid), CustomerId (Guid), OrderDate (DateTime), TotalAmount (decimal), Status (OrderStatus enum), and Items (List<string>). Keep it simple — just Default and Random."
+- **Test Prompt:** "Generate an OrderFactory for my e-commerce project. The Order entity (in ShopApi.Core.Orders) has: Id (Guid), CustomerId (Guid), TotalAmount (decimal), Status (OrderStatus enum), Items (List<OrderLine>), PlacedAt (DateTime). I also need an Admin preset that represents an internal/staff order and a Guest preset for anonymous checkout orders."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
 ```csharp
-public enum OrderStatus
-{
-    Pending,
-    Confirmed,
-    Shipped,
-    Delivered,
-    Cancelled
-}
-
-public class Order
-{
-    public Guid Id { get; set; }
-    public Guid CustomerId { get; set; }
-    public DateTime OrderDate { get; set; }
-    public decimal TotalAmount { get; set; }
-    public OrderStatus Status { get; set; }
-    public List<string> Items { get; set; } = new();
-}
-```
-
-```csharp
 using Bogus;
+using ShopApi.Core.Orders;
+
+namespace ShopApi.Tests.TestData;
 
 public static class OrderFactory
 {
-    public static Order Default()
+    private static readonly Faker _faker = new();
+
+    public static Order Create(
+        Guid? id = null,
+        Guid? customerId = null,
+        decimal? totalAmount = null,
+        OrderStatus? status = null,
+        List<OrderLine>? items = null,
+        DateTime? placedAt = null)
     {
+        var orderItems = items ?? new List<OrderLine>
+        {
+            CreateOrderLine(),
+            CreateOrderLine()
+        };
+
+        var computedTotal = totalAmount ?? orderItems.Sum(i => i.UnitPrice * i.Quantity);
+
         return new Order
         {
-            Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
-            CustomerId = Guid.Parse("00000000-0000-0000-0000-000000000002"),
-            OrderDate = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc),
-            TotalAmount = 100.00m,
-            Status = OrderStatus.Pending,
-            Items = new List<string> { "Item1", "Item2" }
+            Id = id ?? Guid.NewGuid(),
+            CustomerId = customerId ?? Guid.NewGuid(),
+            TotalAmount = computedTotal,
+            Status = status ?? OrderStatus.Pending,
+            Items = orderItems,
+            PlacedAt = placedAt ?? _faker.Date.Recent(30)
         };
     }
 
-    public static Order Random()
+    public static Order CreateAdmin()
     {
-        var faker = new Faker<Order>()
-            .RuleFor(o => o.Id, f => f.Random.Guid())
-            .RuleFor(o => o.CustomerId, f => f.Random.Guid())
-            .RuleFor(o => o.OrderDate, f => f.Date.Past(1))
-            .RuleFor(o => o.TotalAmount, f => f.Finance.Amount(10, 5000))
-            .RuleFor(o => o.Status, f => f.PickRandom<OrderStatus>())
-            .RuleFor(o => o.Items, f => f.Make(f.Random.Int(1, 5), () => f.Commerce.ProductName()).ToList());
+        return Create(
+            customerId: Guid.Empty,
+            status: OrderStatus.Confirmed,
+            totalAmount: 0m,
+            items: new List<OrderLine>
+            {
+                CreateOrderLine(unitPrice: 0m)
+            },
+            placedAt: DateTime.UtcNow
+        );
+    }
 
-        return faker.Generate();
+    public static Order CreateGuest()
+    {
+        return Create(
+            customerId: Guid.Empty,
+            status: OrderStatus.Pending,
+            placedAt: DateTime.UtcNow
+        );
+    }
+
+    public static List<Order> CreateMany(int count = 3)
+    {
+        return Enumerable.Range(0, count)
+            .Select(_ => Create())
+            .ToList();
+    }
+
+    private static OrderLine CreateOrderLine(
+        Guid? productId = null,
+        int? quantity = null,
+        decimal? unitPrice = null)
+    {
+        return new OrderLine
+        {
+            ProductId = productId ?? Guid.NewGuid(),
+            Quantity = quantity ?? _faker.Random.Int(1, 10),
+            UnitPrice = unitPrice ?? _faker.Finance.Amount(5, 200)
+        };
     }
 }
 ```

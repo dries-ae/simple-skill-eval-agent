@@ -1,95 +1,62 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Create a TestDataBuilder for the `Invoice` domain entity in our billing module. The Invoice has properties Id (Guid), InvoiceNumber (string), Amount (decimal), IssuedDate (DateTime), and Status (InvoiceStatus enum). The project namespace is BillingApi. Also create the corresponding InvoiceCreateDtoBuilder that maps from the Invoice entity to InvoiceCreateDto."
+- **Test Prompt:** "I need a TestDataBuilder for a domain entity called `Appointment` in my healthcare .NET project `ClinicApi`. The entity has properties Id (Guid), PatientName (string), DoctorName (string), ScheduledAt (DateTime), and Status (AppointmentStatus enum). The AppointmentFactory already exists with Default and Random presets. Also create an AppointmentCreateDtoBuilder for the AppointmentCreateDto which maps PatientName, DoctorName, and ScheduledAt from the domain entity."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
-### InvoiceBuilder.cs
+### `AppointmentBuilder.cs`
 
 ```csharp
-using BillingApi.Core.Invoices;
-using BillingApi.Tests.Utils.TestData.Factories;
+using ClinicApi.Core.Appointments;
+using ClinicApi.Tests.Utils.TestData.Factories;
 
-namespace BillingApi.Tests.Utils.TestData.Builders;
+namespace ClinicApi.Tests.Utils.TestData.Builders;
 
-public static class InvoiceBuilder
+public static class AppointmentBuilder
 {
-    public static TestDataBuilder<Invoice> Default
-        => new(InvoiceFactory.Default);
+    public static TestDataBuilder<Appointment> Default
+        => new(AppointmentFactory.Default);
 
-    public static TestDataBuilder<Invoice> Random
-        => new(InvoiceFactory.Random);
+    public static TestDataBuilder<Appointment> Random
+        => new(AppointmentFactory.Random);
 
-    public static TestDataBuilder<Invoice> From(Invoice entity)
+    public static TestDataBuilder<Appointment> From(Appointment entity)
     {
-        return new TestDataBuilder<Invoice>(entity);
+        return new TestDataBuilder<Appointment>(entity);
     }
 }
 ```
 
-### InvoiceCreateDtoBuilder.cs
+### `AppointmentCreateDtoBuilder.cs`
 
 ```csharp
-using BillingApi.Adapters.HttpControllers.Invoices;
-using BillingApi.Core.Invoices;
-using BillingApi.Tests.Utils.TestData.Factories;
+using ClinicApi.Adapters.HttpControllers.Appointments;
+using ClinicApi.Core.Appointments;
+using ClinicApi.Tests.Utils.TestData.Factories;
 
-namespace BillingApi.Tests.Utils.TestData.Builders;
+namespace ClinicApi.Tests.Utils.TestData.Builders;
 
-public static class InvoiceCreateDtoBuilder
+public static class AppointmentCreateDtoBuilder
 {
-    public static TestDataBuilder<InvoiceCreateDto> Default
-        => From(InvoiceFactory.Default);
+    public static TestDataBuilder<AppointmentCreateDto> Default
+        => From(AppointmentFactory.Default);
 
-    public static TestDataBuilder<InvoiceCreateDto> Random
-        => From(InvoiceFactory.Random);
+    public static TestDataBuilder<AppointmentCreateDto> Random
+        => From(AppointmentFactory.Random);
 
-    public static TestDataBuilder<InvoiceCreateDto> From(Invoice entity)
+    public static TestDataBuilder<AppointmentCreateDto> From(Appointment entity)
     {
-        return new TestDataBuilder<InvoiceCreateDto>(new InvoiceCreateDto
+        return new TestDataBuilder<AppointmentCreateDto>(new AppointmentCreateDto
         {
-            Id = entity.Id,
-            InvoiceNumber = entity.InvoiceNumber,
-            Amount = entity.Amount,
-            IssuedDate = entity.IssuedDate,
-            Status = entity.Status,
+            PatientName = entity.PatientName,
+            DoctorName = entity.DoctorName,
+            ScheduledAt = entity.ScheduledAt,
         });
-    }
-}
-```
-
-### TestDataBuilder.cs (generic base class, if not already present)
-
-```csharp
-using Newtonsoft.Json;
-
-namespace BillingApi.Tests.Utils.TestData.Builders;
-
-public class TestDataBuilder<T>
-{
-    private readonly T _data;
-
-    public TestDataBuilder(T data)
-    {
-        // Create a deep copy to prevent side effects
-        var serialized = JsonConvert.SerializeObject(data);
-        _data = JsonConvert.DeserializeObject<T>(serialized)!;
-    }
-
-    public TestDataBuilder<T> With(Action<T> update)
-    {
-        update(_data);
-        return this;
-    }
-
-    public T Build()
-    {
-        return _data;
     }
 }
 ```

@@ -1,177 +1,209 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add validation methods for AppointmentDetailsDto — it's a DTO that aggregates an Appointment entity with a list of related TimeSlot entities. I need to verify the DTO properties map correctly to the source Appointment and that the TimeSlot ids are all present."
+- **Test Prompt:** "I'm working on an HR management system called StaffApi and I already have TestDataBuilders and Fakes wired up. Now I need validation extensions for the `Employee` entity and a `DepartmentDetailsDto` that aggregates department info along with a collection of related employee IDs and profile IDs drawn from associated Employee objects."
 - **Mode:** Without Skill
 - **Skill selected:** `none`
 - **Skill applied:** `N/A`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Generated Output
 
+### Employee Entity (assumed shape)
+
 ```csharp
-public class AppointmentDetailsDto
-{
-    public Guid Id { get; set; }
-    public string Title { get; set; }
-    public string Description { get; set; }
-    public DateTime Date { get; set; }
-    public string Status { get; set; }
-    public List<TimeSlotDto> TimeSlots { get; set; } = new();
-}
+namespace StaffApi.Domain.Employees;
 
-public class TimeSlotDto
+public class Employee
 {
     public Guid Id { get; set; }
-    public DateTime StartTime { get; set; }
-    public DateTime EndTime { get; set; }
-}
-
-public class Appointment
-{
-    public Guid Id { get; set; }
-    public string Title { get; set; }
-    public string Description { get; set; }
-    public DateTime Date { get; set; }
-    public string Status { get; set; }
-}
-
-public class TimeSlot
-{
-    public Guid Id { get; set; }
-    public DateTime StartTime { get; set; }
-    public DateTime EndTime { get; set; }
+    public Guid ProfileId { get; set; }
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public Guid DepartmentId { get; set; }
+    public DateTime HireDate { get; set; }
+    public string Position { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
 }
 ```
+
+### DepartmentDetailsDto (assumed shape)
+
+```csharp
+namespace StaffApi.Application.Departments;
+
+public class DepartmentDetailsDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public IReadOnlyCollection<Guid> EmployeeIds { get; set; } = Array.Empty<Guid>();
+    public IReadOnlyCollection<Guid> ProfileIds { get; set; } = Array.Empty<Guid>();
+}
+```
+
+### Validation Extensions for Employee
 
 ```csharp
 using FluentAssertions;
+using StaffApi.Domain.Employees;
 
-public static class AppointmentDetailsDtoValidationExtensions
+namespace StaffApi.Tests.Validation;
+
+public static class EmployeeValidationExtensions
 {
-    public static void ShouldMatchAppointment(this AppointmentDetailsDto dto, Appointment appointment)
+    public static Employee ShouldHaveId(this Employee employee, Guid expectedId)
     {
-        dto.Should().NotBeNull();
-        dto.Id.Should().Be(appointment.Id);
-        dto.Title.Should().Be(appointment.Title);
-        dto.Description.Should().Be(appointment.Description);
-        dto.Date.Should().Be(appointment.Date);
-        dto.Status.Should().Be(appointment.Status);
+        employee.Id.Should().Be(expectedId);
+        return employee;
     }
 
-    public static void ShouldContainAllTimeSlotIds(this AppointmentDetailsDto dto, IEnumerable<TimeSlot> expectedTimeSlots)
+    public static Employee ShouldHaveProfileId(this Employee employee, Guid expectedProfileId)
     {
-        dto.Should().NotBeNull();
-        dto.TimeSlots.Should().NotBeNull();
-
-        var expectedIds = expectedTimeSlots.Select(ts => ts.Id).ToList();
-        var actualIds = dto.TimeSlots.Select(ts => ts.Id).ToList();
-
-        actualIds.Should().BeEquivalentTo(expectedIds);
+        employee.ProfileId.Should().Be(expectedProfileId);
+        return employee;
     }
 
-    public static void ShouldMatchAppointmentDetails(
-        this AppointmentDetailsDto dto,
-        Appointment appointment,
-        IEnumerable<TimeSlot> expectedTimeSlots)
+    public static Employee ShouldHaveFirstName(this Employee employee, string expectedFirstName)
     {
-        dto.ShouldMatchAppointment(appointment);
-        dto.ShouldContainAllTimeSlotIds(expectedTimeSlots);
+        employee.FirstName.Should().Be(expectedFirstName);
+        return employee;
+    }
+
+    public static Employee ShouldHaveLastName(this Employee employee, string expectedLastName)
+    {
+        employee.LastName.Should().Be(expectedLastName);
+        return employee;
+    }
+
+    public static Employee ShouldHaveEmail(this Employee employee, string expectedEmail)
+    {
+        employee.Email.Should().Be(expectedEmail);
+        return employee;
+    }
+
+    public static Employee ShouldHaveDepartmentId(this Employee employee, Guid expectedDepartmentId)
+    {
+        employee.DepartmentId.Should().Be(expectedDepartmentId);
+        return employee;
+    }
+
+    public static Employee ShouldHaveHireDate(this Employee employee, DateTime expectedHireDate)
+    {
+        employee.HireDate.Should().Be(expectedHireDate);
+        return employee;
+    }
+
+    public static Employee ShouldHavePosition(this Employee employee, string expectedPosition)
+    {
+        employee.Position.Should().Be(expectedPosition);
+        return employee;
+    }
+
+    public static Employee ShouldBeActive(this Employee employee)
+    {
+        employee.IsActive.Should().BeTrue();
+        return employee;
+    }
+
+    public static Employee ShouldBeInactive(this Employee employee)
+    {
+        employee.IsActive.Should().BeFalse();
+        return employee;
+    }
+
+    public static Employee ShouldBeEquivalentTo(this Employee actual, Employee expected)
+    {
+        actual.Id.Should().Be(expected.Id);
+        actual.ProfileId.Should().Be(expected.ProfileId);
+        actual.FirstName.Should().Be(expected.FirstName);
+        actual.LastName.Should().Be(expected.LastName);
+        actual.Email.Should().Be(expected.Email);
+        actual.DepartmentId.Should().Be(expected.DepartmentId);
+        actual.HireDate.Should().Be(expected.HireDate);
+        actual.Position.Should().Be(expected.Position);
+        actual.IsActive.Should().Be(expected.IsActive);
+        return actual;
     }
 }
 ```
 
-### Example Usage in Tests
+### Validation Extensions for DepartmentDetailsDto
 
 ```csharp
-using Xunit;
+using FluentAssertions;
+using StaffApi.Application.Departments;
+using StaffApi.Domain.Employees;
 
-public class AppointmentDetailsDtoTests
+namespace StaffApi.Tests.Validation;
+
+public static class DepartmentDetailsDtoValidationExtensions
 {
-    [Fact]
-    public void AppointmentDetailsDto_ShouldMapCorrectlyFromAppointment()
+    public static DepartmentDetailsDto ShouldHaveId(this DepartmentDetailsDto dto, Guid expectedId)
     {
-        // Arrange
-        var appointment = new Appointment
-        {
-            Id = Guid.NewGuid(),
-            Title = "Checkup",
-            Description = "Annual health checkup",
-            Date = new DateTime(2026, 4, 15),
-            Status = "Confirmed"
-        };
-
-        var timeSlots = new List<TimeSlot>
-        {
-            new TimeSlot { Id = Guid.NewGuid(), StartTime = new DateTime(2026, 4, 15, 9, 0, 0), EndTime = new DateTime(2026, 4, 15, 9, 30, 0) },
-            new TimeSlot { Id = Guid.NewGuid(), StartTime = new DateTime(2026, 4, 15, 10, 0, 0), EndTime = new DateTime(2026, 4, 15, 10, 30, 0) }
-        };
-
-        // Act
-        var dto = new AppointmentDetailsDto
-        {
-            Id = appointment.Id,
-            Title = appointment.Title,
-            Description = appointment.Description,
-            Date = appointment.Date,
-            Status = appointment.Status,
-            TimeSlots = timeSlots.Select(ts => new TimeSlotDto
-            {
-                Id = ts.Id,
-                StartTime = ts.StartTime,
-                EndTime = ts.EndTime
-            }).ToList()
-        };
-
-        // Assert
-        dto.ShouldMatchAppointmentDetails(appointment, timeSlots);
+        dto.Id.Should().Be(expectedId);
+        return dto;
     }
 
-    [Fact]
-    public void AppointmentDetailsDto_ShouldMatchAppointmentProperties()
+    public static DepartmentDetailsDto ShouldHaveName(this DepartmentDetailsDto dto, string expectedName)
     {
-        // Arrange
-        var appointment = new Appointment
-        {
-            Id = Guid.NewGuid(),
-            Title = "Consultation",
-            Description = "Initial consultation",
-            Date = new DateTime(2026, 5, 1),
-            Status = "Pending"
-        };
-
-        var dto = new AppointmentDetailsDto
-        {
-            Id = appointment.Id,
-            Title = appointment.Title,
-            Description = appointment.Description,
-            Date = appointment.Date,
-            Status = appointment.Status
-        };
-
-        // Assert
-        dto.ShouldMatchAppointment(appointment);
+        dto.Name.Should().Be(expectedName);
+        return dto;
     }
 
-    [Fact]
-    public void AppointmentDetailsDto_ShouldContainAllTimeSlotIds()
+    public static DepartmentDetailsDto ShouldHaveDescription(this DepartmentDetailsDto dto, string expectedDescription)
     {
-        // Arrange
-        var timeSlots = new List<TimeSlot>
-        {
-            new TimeSlot { Id = Guid.NewGuid() },
-            new TimeSlot { Id = Guid.NewGuid() },
-            new TimeSlot { Id = Guid.NewGuid() }
-        };
+        dto.Description.Should().Be(expectedDescription);
+        return dto;
+    }
 
-        var dto = new AppointmentDetailsDto
-        {
-            Id = Guid.NewGuid(),
-            TimeSlots = timeSlots.Select(ts => new TimeSlotDto { Id = ts.Id }).ToList()
-        };
+    public static DepartmentDetailsDto ShouldHaveEmployeeIds(this DepartmentDetailsDto dto, params Guid[] expectedEmployeeIds)
+    {
+        dto.EmployeeIds.Should().BeEquivalentTo(expectedEmployeeIds);
+        return dto;
+    }
 
-        // Assert
-        dto.ShouldContainAllTimeSlotIds(timeSlots);
+    public static DepartmentDetailsDto ShouldHaveProfileIds(this DepartmentDetailsDto dto, params Guid[] expectedProfileIds)
+    {
+        dto.ProfileIds.Should().BeEquivalentTo(expectedProfileIds);
+        return dto;
+    }
+
+    public static DepartmentDetailsDto ShouldHaveEmployeeCount(this DepartmentDetailsDto dto, int expectedCount)
+    {
+        dto.EmployeeIds.Should().HaveCount(expectedCount);
+        return dto;
+    }
+
+    public static DepartmentDetailsDto ShouldContainEmployeeId(this DepartmentDetailsDto dto, Guid employeeId)
+    {
+        dto.EmployeeIds.Should().Contain(employeeId);
+        return dto;
+    }
+
+    public static DepartmentDetailsDto ShouldContainProfileId(this DepartmentDetailsDto dto, Guid profileId)
+    {
+        dto.ProfileIds.Should().Contain(profileId);
+        return dto;
+    }
+
+    public static DepartmentDetailsDto ShouldMatchEmployees(this DepartmentDetailsDto dto, IEnumerable<Employee> expectedEmployees)
+    {
+        var employees = expectedEmployees.ToList();
+        dto.EmployeeIds.Should().BeEquivalentTo(employees.Select(e => e.Id));
+        dto.ProfileIds.Should().BeEquivalentTo(employees.Select(e => e.ProfileId));
+        return dto;
+    }
+
+    public static DepartmentDetailsDto ShouldBeEquivalentTo(this DepartmentDetailsDto actual, DepartmentDetailsDto expected)
+    {
+        actual.Id.Should().Be(expected.Id);
+        actual.Name.Should().Be(expected.Name);
+        actual.Description.Should().Be(expected.Description);
+        actual.EmployeeIds.Should().BeEquivalentTo(expected.EmployeeIds);
+        actual.ProfileIds.Should().BeEquivalentTo(expected.ProfileIds);
+        return actual;
     }
 }
 ```

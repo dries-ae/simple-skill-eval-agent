@@ -1,27 +1,17 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "Add a builder for Employee. We don't have an EmployeeFactory yet."
+- **Test Prompt:** "Add a TestDataBuilder for Employee."
 - **Mode:** Natural
 - **Skill selected:** `dotnet-test-utils-testdata-builders`
 - **Skill applied:** `dotnet-test-utils-testdata-builders`
-- **Generated at:** March 24, 2026
+- **Generated at:** March 25, 2026
 
 ## Skill Selection Reasoning
 
-The prompt explicitly asks to "Add a builder for Employee", which directly maps to the **dotnet-test-utils-testdata-builders** skill. This skill provides "comprehensive guidelines for implementing TestDataBuilder classes in automated tests for .NET solutions using the builder pattern." The word "builder" in the prompt is an exact match for the skill's core domain.
-
-I also considered **dotnet-test-utils-testdata-factories** because the prompt mentions "We don't have an EmployeeFactory yet." However, the primary request is for a *builder*, and the builder skill itself covers the scenario of missing factories — its instructions state: "When the required Test Data Factory class does not exist, generate the required class using the dotnet-test-testutils-testdata-factories skill." This means the builder skill is the correct entry point, and it will handle orchestrating the factory creation as a dependency.
-
-No other skills were considered a match:
-- `dotnet-dev-handler` and `dotnet-dev-http-controller` deal with production code, not test utilities.
-- `dotnet-test-unit-integration` covers test structure, not test data utilities.
-- `dotnet-test-utils-testdoubles-fakes` and `dotnet-test-utils-validation-methods` cover different test utility concerns.
-- `skill-evals` and `agent-customization` are meta-skills unrelated to code generation.
+The prompt "Add a TestDataBuilder for Employee" directly requests the creation of a TestDataBuilder class. Among the available skills, `dotnet-test-utils-testdata-builders` is the clear match — its description states it "provides comprehensive guidelines for implementing TestDataBuilder classes in automated tests for .NET solutions" and covers "creating builder classes that use the builder pattern to construct, configure, and customize test data objects." No other skill addresses TestDataBuilder creation. Skills like `dotnet-test-utils-testdata-factories` deal with factories (not builders), and the remaining skills cover controllers, handlers, test doubles, validation methods, or test execution — none of which match this prompt.
 
 ## Generated Output
-
-### EmployeeBuilder
 
 ```csharp
 using {Namespace}.Core.Employees;
@@ -44,34 +34,28 @@ public static class EmployeeBuilder
 }
 ```
 
-### EmployeeFactory (missing dependency — generated per skill instructions)
-
-Since the prompt states there is no `EmployeeFactory` yet, the builder skill instructs to generate the required factory class. Below is the factory generated following the **dotnet-test-utils-testdata-factories** skill conventions:
+### Usage Examples
 
 ```csharp
-using Bogus;
-using {Namespace}.Core.Employees;
+// Build with default values
+var defaultEmployee = EmployeeBuilder.Default.Build();
 
-namespace {Namespace}.Tests.Utils.TestData.Factories;
+// Build with random values
+var randomEmployee = EmployeeBuilder.Random.Build();
 
-public static class EmployeeFactory
-{
-    private static readonly Faker _faker = new();
+// Customize specific properties
+var customEmployee = EmployeeBuilder.Default
+    .With(e => e.FirstName = "Jane")
+    .With(e => e.LastName = "Smith")
+    .Build();
 
-    public static Employee Default => new()
-    {
-        Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
-        FirstName = "John",
-        LastName = "Doe",
-        Email = "john.doe@example.com"
-    };
-
-    public static Employee Random => new()
-    {
-        Id = _faker.Random.Guid(),
-        FirstName = _faker.Name.FirstName(),
-        LastName = _faker.Name.LastName(),
-        Email = _faker.Internet.Email()
-    };
-}
+// Build from an existing instance
+var existingEmployee = GetExistingEmployee();
+var modifiedEmployee = EmployeeBuilder.From(existingEmployee)
+    .With(e => e.Email = "updated@example.com")
+    .Build();
 ```
+
+### Note on Dependencies
+
+This builder depends on an `EmployeeFactory` class that provides `Default` and `Random` static properties returning `Employee` instances. If `EmployeeFactory` does not yet exist, it should be created following the `dotnet-test-utils-testdata-factories` skill guidelines.

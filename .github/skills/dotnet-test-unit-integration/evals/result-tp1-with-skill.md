@@ -1,13 +1,15 @@
 # Test Prompt Result
 
 ## Metadata
-- **Test Prompt:** "I'm building a healthcare API with a Patient entity that has properties like FirstName (string), LastName (string), DateOfBirth (DateTime), Email (string), and InsuranceNumber (string). The Patient resource lives at /api/patients/ and supports POST to create a new patient. The endpoint requires Admin role authorization and calls an external validation service to verify the insurance number. Set up the full unit integration test class covering the create operation, including all edge cases and security checks."
+- **Test Prompt:** "Create the unit integration tests for the POST /api/appointments/ endpoint. The Appointment entity has properties Id (Guid), PatientId (Guid), DoctorId (Guid), ScheduledAt (DateTime), Duration (TimeSpan), and Notes (string, optional). The endpoint requires the User role. The handler calls IAppointmentRepository.Create and ISchedulingService.CheckAvailability before persisting. The project is called ClinicApi."
 - **Mode:** With Skill
 - **Skill selected:** `none`
 - **Skill applied:** `dotnet-test-unit-integration`
-- **Generated at:** 2026-03-24
+- **Generated at:** March 26, 2026
 
 ## Generated Output
+
+### File: `ClinicApi.Tests.Unit.Integration/Appointments/Appointment_Create.cs`
 
 ```csharp
 using System.Net;
@@ -17,58 +19,84 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using NSubstitute.ReturnsExtensions;
 using Xunit.Abstractions;
-using HealthcareApi.Core.Patients;
-using HealthcareApi.Tests.Utils;
-using HealthcareApi.Tests.Utils.TestData.Builders;
-using HealthcareApi.Tests.Utils.Validation;
+using ClinicApi.Core.Appointments;
+using ClinicApi.Tests.Utils;
+using ClinicApi.Tests.Utils.TestData.Builders;
+using ClinicApi.Tests.Utils.Validation;
 
-namespace HealthcareApi.Tests.Unit.Integration.Patients;
+namespace ClinicApi.Tests.Unit.Integration.Appointments;
 
 [Collection(ApiCollectionFixture.Identifier)]
-public class Patient_Create
+public class Appointment_Create
 {
     private readonly ApiFixture _fixture;
     private readonly ITestOutputHelper _output;
     private readonly RequestHelper _requestHelper;
 
-    public Patient_Create(ApiFixture fixture, ITestOutputHelper output)
+    public Appointment_Create(ApiFixture fixture, ITestOutputHelper output)
     {
         _fixture = fixture;
         _output = output;
 
-        _fixture.FakePatientRepository.Initialise();
-        _fixture.FakeInsuranceValidationService.Initialise();
+        _fixture.FakeAppointmentRepository.Initialise();
+        _fixture.FakeSchedulingService.Initialise();
 
-        _requestHelper = new RequestHelper(_output, _fixture.HttpClient, "/api/patients/");
-        _requestHelper.AuthorizeHttpClient(Guid.NewGuid(), UserRole.Admin.ToString());
+        _requestHelper = new RequestHelper(_output, _fixture.HttpClient, "/api/appointments/");
+        _requestHelper.AuthorizeHttpClient(Guid.NewGuid(), UserRole.User.ToString());
     }
 
     [Fact]
-    public async Task Post_Patient_CreatesPatient()
+    public async Task Post_Appointment_CreatesAppointment()
     {
         // Arrange
-        var request = PatientCreateDtoBuilder.Random.Build();
+        var request = AppointmentCreateDtoBuilder.Random.Build();
 
-        _fixture.FakeInsuranceValidationService.Substitute
-            .ValidateInsuranceNumber(Arg.Any<string>())
+        _fixture.FakeSchedulingService.Substitute
+            .CheckAvailability(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<TimeSpan>())
             .Returns(true);
 
         // Act
-        var response = await _requestHelper.PostAsync<Patient>(request, HttpStatusCode.OK);
+        var response = await _requestHelper.PostAsync<Appointment>(request, HttpStatusCode.OK);
 
         // Assert
-        var createdPatient = _fixture.FakePatientRepository.Get(response.Id);
+        var createdAppointment = _fixture.FakeAppointmentRepository.Get(response.Id);
 
-        await _fixture.FakeInsuranceValidationService.Substitute
-            .Received(1).ValidateInsuranceNumber(request.InsuranceNumber);
-        _fixture.FakePatientRepository.Substitute
-            .Received(1).Create(Arg.Is<Patient>(x => x.ValidateContent(request)));
+        await _fixture.FakeSchedulingService.Substitute
+            .Received(1).CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration);
+        _fixture.FakeAppointmentRepository.Substitute
+            .Received(1).Create(Arg.Is<Appointment>(x => x.ValidateContent(request)));
 
-        response.Should().BeEquivalentTo(createdPatient);
+        response.Should().BeEquivalentTo(createdAppointment);
     }
 
     [Fact]
-    public async Task Post_Patient_WithoutRequiredProperties_ReturnsBadRequest()
+    public async Task Post_Appointment_WithoutOptionalNotes_CreatesAppointment()
+    {
+        // Arrange
+        var request = AppointmentCreateDtoBuilder.Random
+            .With(x => x.Notes = null)
+            .Build();
+
+        _fixture.FakeSchedulingService.Substitute
+            .CheckAvailability(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<TimeSpan>())
+            .Returns(true);
+
+        // Act
+        var response = await _requestHelper.PostAsync<Appointment>(request, HttpStatusCode.OK);
+
+        // Assert
+        var createdAppointment = _fixture.FakeAppointmentRepository.Get(response.Id);
+
+        await _fixture.FakeSchedulingService.Substitute
+            .Received(1).CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration);
+        _fixture.FakeAppointmentRepository.Substitute
+            .Received(1).Create(Arg.Is<Appointment>(x => x.ValidateContent(request)));
+
+        response.Should().BeEquivalentTo(createdAppointment);
+    }
+
+    [Fact]
+    public async Task Post_Appointment_WithoutRequiredProperties_ReturnsBadRequest()
     {
         // Arrange
         var request = new {};
@@ -77,68 +105,49 @@ public class Patient_Create
         var response = await _requestHelper.PostAsync<ValidationProblemDetails>(request, HttpStatusCode.BadRequest);
 
         // Assert
-        _fixture.FakePatientRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Patient>());
+        _fixture.FakeAppointmentRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Appointment>());
 
-        response.ValidateContains("FirstName", "The FirstName field is required.");
-        response.ValidateContains("LastName", "The LastName field is required.");
-        response.ValidateContains("DateOfBirth", "The DateOfBirth field is required.");
-        response.ValidateContains("Email", "The Email field is required.");
-        response.ValidateContains("InsuranceNumber", "The InsuranceNumber field is required.");
+        response.ValidateContains("PatientId", "The PatientId field is required.");
+        response.ValidateContains("DoctorId", "The DoctorId field is required.");
+        response.ValidateContains("ScheduledAt", "The ScheduledAt field is required.");
+        response.ValidateContains("Duration", "The Duration field is required.");
     }
 
     [Fact]
-    public async Task Post_Patient_WithInvalidInsuranceNumber_ReturnsBadRequest()
+    public async Task Post_Appointment_WhenDoctorNotAvailable_ReturnsBadRequest()
     {
         // Arrange
-        var request = PatientCreateDtoBuilder.Random.Build();
+        var request = AppointmentCreateDtoBuilder.Random.Build();
 
-        _fixture.FakeInsuranceValidationService.Substitute
-            .ValidateInsuranceNumber(Arg.Any<string>())
+        _fixture.FakeSchedulingService.Substitute
+            .CheckAvailability(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<TimeSpan>())
             .Returns(false);
 
         // Act
         var response = await _requestHelper.PostAsync<ValidationProblemDetails>(request, HttpStatusCode.BadRequest);
 
         // Assert
-        await _fixture.FakeInsuranceValidationService.Substitute
-            .Received(1).ValidateInsuranceNumber(request.InsuranceNumber);
-        _fixture.FakePatientRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Patient>());
+        await _fixture.FakeSchedulingService.Substitute
+            .Received(1).CheckAvailability(request.DoctorId, request.ScheduledAt, request.Duration);
+        _fixture.FakeAppointmentRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Appointment>());
 
-        response.ValidateBadRequest($"Invalid data - {request.InsuranceNumber}");
+        response.ValidateBadRequest($"Doctor {request.DoctorId} is not available at the requested time");
     }
 
     [Fact]
-    public async Task Post_Patient_WithInvalidEmail_ReturnsBadRequest()
+    public async Task Post_Appointment_RepositoryError_ReturnsInternalServerError()
     {
         // Arrange
-        var request = PatientCreateDtoBuilder.Random
-            .With(x => x.Email = "invalid-email")
-            .Build();
+        var request = AppointmentCreateDtoBuilder.Random.Build();
 
-        // Act
-        var response = await _requestHelper.PostAsync<ValidationProblemDetails>(request, HttpStatusCode.BadRequest);
-
-        // Assert
-        _fixture.FakePatientRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Patient>());
-
-        response.ValidateContains("Email", "The Email field is not a valid e-mail address.");
-    }
-
-    [Fact]
-    public async Task Post_Patient_RepositoryError_ReturnsInternalServerError()
-    {
-        // Arrange
-        var request = PatientCreateDtoBuilder.Random.Build();
-
-        _fixture.FakeInsuranceValidationService.Substitute
-            .ValidateInsuranceNumber(Arg.Any<string>())
+        _fixture.FakeSchedulingService.Substitute
+            .CheckAvailability(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<TimeSpan>())
             .Returns(true);
 
-        _fixture.FakePatientRepository.Substitute
-            .Create(Arg.Any<Patient>())
+        _fixture.FakeAppointmentRepository.Substitute
+            .Create(Arg.Any<Appointment>())
             .Throws(new Exception("Database error"));
 
         // Act
@@ -146,52 +155,36 @@ public class Patient_Create
     }
 
     [Fact]
-    public async Task Post_Patient_InsuranceValidationServiceError_ReturnsInternalServerError()
+    public async Task Post_Appointment_SchedulingServiceError_ReturnsInternalServerError()
     {
         // Arrange
-        var request = PatientCreateDtoBuilder.Random.Build();
+        var request = AppointmentCreateDtoBuilder.Random.Build();
 
-        _fixture.FakeInsuranceValidationService.Substitute
-            .ValidateInsuranceNumber(Arg.Any<string>())
-            .Throws(new Exception("External service unavailable"));
+        _fixture.FakeSchedulingService.Substitute
+            .CheckAvailability(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<TimeSpan>())
+            .Throws(new Exception("Service unavailable"));
 
         // Act
         await _requestHelper.PostAsync(request, HttpStatusCode.InternalServerError);
 
         // Assert
-        _fixture.FakePatientRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Patient>());
+        _fixture.FakeAppointmentRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Appointment>());
     }
 
     [Fact]
-    public async Task Post_Patient_WithoutAuthentication_ReturnsUnauthorized()
+    public async Task Post_Appointment_WithoutAuthentication_ReturnsUnauthorized()
     {
         // Arrange
         _requestHelper.RemoveAuthorization();
-        var request = PatientCreateDtoBuilder.Random.Build();
+        var request = AppointmentCreateDtoBuilder.Random.Build();
 
         // Act
         await _requestHelper.PostAsync(request, HttpStatusCode.Unauthorized);
 
         // Assert
-        _fixture.FakePatientRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Patient>());
-    }
-
-    [Fact]
-    public async Task Post_Patient_AsUser_ReturnsForbidden()
-    {
-        // Arrange
-        _requestHelper.RemoveAuthorization();
-        _requestHelper.AuthorizeHttpClient(Guid.NewGuid(), UserRole.User.ToString());
-        var request = PatientCreateDtoBuilder.Random.Build();
-
-        // Act
-        await _requestHelper.PostAsync(request, HttpStatusCode.Forbidden);
-
-        // Assert
-        _fixture.FakePatientRepository.Substitute
-            .DidNotReceive().Create(Arg.Any<Patient>());
+        _fixture.FakeAppointmentRepository.Substitute
+            .DidNotReceive().Create(Arg.Any<Appointment>());
     }
 }
 ```

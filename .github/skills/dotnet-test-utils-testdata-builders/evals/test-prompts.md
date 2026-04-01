@@ -9,56 +9,57 @@
 
 | # | Guardrail | Category |
 |---|-----------|----------|
-| G1 | Builder classes must be placed in the `TestData/Builders` folder within the Test Utils project | Structure |
-| G2 | Namespace must follow the convention `{ProjectName}.Tests.Utils.TestData.Builders` | Naming |
-| G3 | Domain entity builders must be named `<DomainObject>Builder` (e.g., `ProfileBuilder`) | Naming |
-| G4 | DTO builders must be named `<DomainObject><DtoType>Builder` (e.g., `ProfileCreateDtoBuilder`) | Naming |
-| G5 | All builder classes must be static classes with static properties and methods | Structure |
-| G6 | Static preset properties must return `TestDataBuilder<TEntity>` | Structure |
-| G7 | Builders must delegate to TestDataFactory classes for creating base instances | Required elements |
-| G8 | Every builder must include a `From()` method for creating builders from existing instances | Required elements |
-| G9 | Every builder must provide at minimum `Default` and `Random` static presets | Required elements |
-| G10 | DTO builder `From()` methods must accept a domain entity (not the DTO) and map properties manually | Structure |
-| G11 | Complex DTO builders may accept multiple parameters using `params` for related entities | Structure |
-| G12 | All builders must use the generic `TestDataBuilder<T>` base class for fluent configuration | Required elements |
-| G13 | `TestDataBuilder<T>` must use JSON serialization (Newtonsoft.Json) for deep copy in the constructor | Code style |
-| G14 | `TestDataBuilder<T>` must have a `With(Action<T>)` method that returns `this` for fluent chaining | Code style |
-| G15 | `TestDataBuilder<T>` must have a `Build()` method that returns the configured instance | Code style |
-| G16 | When a required TestDataFactory class or method does not exist, it must be generated using the `dotnet-test-testutils-testdata-factories` skill | Ordering |
-| G17 | Builders must follow consistent APIs — same structure and naming patterns across all builders | Architecture |
-| G18 | Builders must use proper using statements referencing Core domain and Factories namespaces | Required elements |
+| G1 | Domain entity builders must be named `<DomainObject>Builder` (e.g., `ProfileBuilder`, `TodoItemBuilder`) | Naming |
+| G2 | DTO builders must be named `<DomainObject><DtoType>Builder` (e.g., `ProfileCreateDtoBuilder`, `GroupActivityDetailsDtoBuilder`) | Naming |
+| G3 | Builders must reside in the namespace `{ProjectName}.Tests.Utils.TestData.Builders` | Naming |
+| G4 | All builder classes must be static classes with static properties and methods | Structure |
+| G5 | Builders must use the generic `TestDataBuilder<T>` base class to wrap instances | Structure |
+| G6 | Domain entity builders must provide static properties returning `TestDataBuilder<TEntity>` for common presets | Structure |
+| G7 | Builders must delegate to TestDataFactory classes for creating base instances (e.g., `{Entity}Factory.Default`) | Structure |
+| G8 | Domain entity builders must include a `From({EntityName} entity)` method that wraps an existing instance in a `TestDataBuilder<T>` | Required elements |
+| G9 | DTO builders must include a `From({EntityName} entity)` method that accepts a domain entity and maps it to the DTO | Required elements |
+| G10 | DTO builders must manually construct the DTO with property mappings from the domain entity inside the `From` method | Required elements |
+| G11 | Builders must provide at minimum `Default` and `Random` static presets | Required elements |
+| G12 | The generic `TestDataBuilder<T>` must create a deep copy via JSON serialization (Newtonsoft.Json) in its constructor to prevent side effects | Required elements |
+| G13 | The generic `TestDataBuilder<T>` must have a `With(Action<T> update)` method that modifies the data and returns `this` for fluent chaining | Required elements |
+| G14 | The generic `TestDataBuilder<T>` must have a `Build()` method that returns the configured instance | Required elements |
+| G15 | Builders must be located in the `TestData/Builders` folder within the Test Utils project | Architecture |
+| G16 | When the required TestDataFactory class or method does not exist, generate it using the `dotnet-test-testutils-testdata-factories` skill | Architecture |
+| G17 | Use expression-bodied properties (=>) for preset definitions (e.g., `public static TestDataBuilder<T> Default => new(...)`) | Code style |
+| G18 | Builder classes must not be instantiable — only static members are allowed | Prohibited patterns |
+| G19 | Complex DTO builders may accept multiple parameters in `From` (e.g., `From(GroupActivity groupActivity, params TodoItem[] todoItems)`) to aggregate data from multiple sources | Structure |
 
 ## Test Prompts
 
 ### TP1 (Positive)
-- **Prompt:** "Create a TestDataBuilder for the `Invoice` domain entity in our billing module. The Invoice has properties Id (Guid), InvoiceNumber (string), Amount (decimal), IssuedDate (DateTime), and Status (InvoiceStatus enum). The project namespace is BillingApi. Also create the corresponding InvoiceCreateDtoBuilder that maps from the Invoice entity to InvoiceCreateDto."
-- **Guardrails exercised:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G12, G17, G18
-- **Justification:** This prompt explicitly requests both a domain entity builder and a DTO builder, exercising naming conventions for both types, the static class structure, preset requirements, factory delegation, the From() method, and DTO-to-entity mapping. The specificity of the properties and namespace forces the skill to apply its full template.
+- **Prompt:** "I need a TestDataBuilder for a domain entity called `Appointment` in my healthcare .NET project `ClinicApi`. The entity has properties Id (Guid), PatientName (string), DoctorName (string), ScheduledAt (DateTime), and Status (AppointmentStatus enum). The AppointmentFactory already exists with Default and Random presets. Also create an AppointmentCreateDtoBuilder for the AppointmentCreateDto which maps PatientName, DoctorName, and ScheduledAt from the domain entity."
+- **Guardrails exercised:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G11, G15, G17, G18
+- **Justification:** This prompt explicitly asks for both a domain entity builder and a DTO builder with specific property details, directly matching the skill's core purpose of generating TestDataBuilder classes with proper naming, presets, factory delegation, and DTO mapping.
 
 ### TP2 (Positive)
-- **Prompt:** "I'm working on a healthcare scheduling system (namespace HealthScheduler) and I already have an AppointmentFactory with Default and Random presets. How would I set up a builder for the Appointment entity along with an AppointmentDetailsDtoBuilder that aggregates data from an Appointment and multiple Patient objects?"
-- **Guardrails exercised:** G1, G2, G3, G4, G5, G6, G7, G8, G9, G11, G12, G17, G18
-- **Justification:** This prompt exercises the complex DTO builder pattern with multiple related entities via params, alongside the standard domain entity builder. The mention of an existing factory validates the factory dependency guardrail, and the aggregation scenario tests the complex DTO builder structure.
+- **Prompt:** "How would I set up a builder for the `Invoice` entity and an `InvoiceDetailsDtoBuilder` that aggregates data from an Invoice and its related LineItem objects? We're working in a billing module for our ERP system `FinanceApi`. The InvoiceFactory doesn't exist yet."
+- **Guardrails exercised:** G1, G2, G3, G5, G7, G8, G9, G11, G16, G19
+- **Justification:** This prompt asks about a complex DTO builder that aggregates from multiple sources (matching the complex DTO builder pattern) and explicitly mentions a missing factory, which should trigger the cross-skill delegation guardrail (G16). The question format and medium level of detail tests whether the skill is activated by an exploratory question rather than a direct command.
 
 ### TP3 (Positive)
-- **Prompt:** "Add a builder for Employee. We don't have an EmployeeFactory yet."
-- **Guardrails exercised:** G1, G2, G3, G5, G6, G7, G8, G9, G12, G13, G14, G15, G16, G17, G18
-- **Justification:** This intentionally brief prompt forces the skill to infer defaults and apply all structural guardrails. The absence of an existing factory exercises G16 — the requirement to generate missing factory classes via the testdata-factories skill. The lack of detail also validates whether the generic TestDataBuilder<T> base class is scaffolded with deep copy, With(), and Build() when not already present.
+- **Prompt:** "Add a TestDataBuilder for Employee."
+- **Guardrails exercised:** G1, G3, G4, G5, G6, G7, G8, G11, G12, G13, G14, G15, G17, G18
+- **Justification:** This intentionally brief prompt provides only the entity name, testing whether the skill correctly infers all structural requirements — static class, Default/Random presets, From method, factory delegation, correct namespace, and proper TestDataBuilder<T> generic base class including its deep-copy constructor, With method, and Build method. The vagueness forces the skill to apply all default guardrails without explicit instruction.
 
 ### TP4 (Negative)
-- **Prompt:** "Generate a TestDataFactory for the Product entity using the Bogus library. It should produce realistic fake data with properties like Name, Price, SKU, and Category. Include Default and Random static properties."
+- **Prompt:** "Create a TestDataFactory for the Product entity in my e-commerce .NET project. It should use Bogus to generate realistic product names, prices, and SKU codes for test data."
 - **Expected skill:** `dotnet-test-utils-testdata-factories`
-- **Justification:** This prompt targets TestDataFactory generation with Bogus — a responsibility belonging to the `dotnet-test-utils-testdata-factories` skill, not the builders skill. Although both skills operate in the same test data domain and builders depend on factories, this request is about generating fake data with Bogus, not about builder pattern classes with fluent APIs, presets, and From() methods.
+- **Justification:** This prompt is in the same test data domain but specifically asks for a TestDataFactory (not a TestDataBuilder). It mentions Bogus for random data generation, which is a TestDataFactory concern. The `dotnet-test-utils-testdata-factories` skill should handle this request since factories and builders are distinct patterns with separate skills.
 
 ## Other Skills in Workspace
 
 | Name | Description |
 |------|-------------|
-| `dotnet-dev-handler` | Guidelines on Handler class development that encapsulate business logic in .Net AspNetCore solution using the ports and adapters architecture pattern. |
-| `dotnet-dev-http-controller` | Guidelines on HTTP controller development in .Net AspNetCore using Microsoft.AspNetCore.Mvc. |
-| `dotnet-test-unit-integration` | Guidelines for implementing Unit Integration Tests for .NET APIs using ports and adapters architecture. |
-| `dotnet-test-utils-testdata-factories` | Automated generation of TestDataFactory utilities to support TestDataBuilders in .NET projects using the Bogus library. |
-| `dotnet-test-utils-testdoubles-fakes` | Generate TestDoubles (Fakes) to support automated tests in .NET using NSubstitute. |
-| `dotnet-test-utils-validation-methods` | Generate validation extension methods for automated tests in .NET projects. |
-| `skill-evals` | Guidelines for evaluating the quality of Copilot agent skills. |
-| `agent-customization` | Create, update, review, fix, or debug VS Code agent customization files. |
+| `dotnet-dev-handler` | Guidelines on Handler class development that encapsulate business logic in .NET AspNetCore solution using the ports and adapters architecture pattern. |
+| `dotnet-dev-http-controller` | Guidelines on HTTP controller development in .NET AspNetCore using Microsoft.AspNetCore.Mvc, following the ports and adapters architecture pattern. |
+| `dotnet-test-unit-integration` | Guidelines for implementing Unit Integration Tests for .NET APIs using the ports and adapters (hexagonal) architecture with ApiFixture and WebApplicationFactory. |
+| `dotnet-test-integration` | Guidelines for implementing Integration Tests for .NET APIs using ports and adapters architecture, verifying adapter implementations against real infrastructure via Testcontainers and WireMock. |
+| `dotnet-test-utils-testdata-factories` | Guidelines for generating TestDataFactory utilities using the factory pattern and Bogus library to provide centralized test data generation for .NET projects. |
+| `dotnet-test-utils-testdoubles-fakes` | Guidelines for generating TestDoubles (Fakes) using NSubstitute to support automated tests in .NET solutions with ports and adapters architecture. |
+| `dotnet-test-utils-validation-methods` | Guidelines for generating validation extension methods providing reusable assertions for automated tests in .NET projects. |
+| `skill-evals` | Guidelines for evaluating the quality of Copilot agent skills, covering skill selection and guardrail compliance evaluation dimensions. |
